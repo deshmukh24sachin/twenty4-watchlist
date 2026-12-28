@@ -56,6 +56,8 @@ const ui = {
   editorEnriching: false,
   detailItemId: null,
   detailRefreshing: false,
+  editingDescTarget: null,   // null | 'detail' | 'editor'
+  editingCastTarget: null,   // null | { scope: 'detail'|'editor', index: number }
   confirmPayload: null,
   cropCleanup: null
 };
@@ -431,14 +433,32 @@ function openDetailModal(itemId) {
   renderModal();
 }
 
-function renderCastListHtml(castList) {
+function renderCastListHtml(castList, scope = 'detail') {
   if (!castList || castList.length === 0) {
-    return `<span style="color:var(--text-dim);font-size:12.5px;">No cast found from web/API yet. Try Refresh Metadata or add a TMDB key in Settings → APIs.</span>`;
+    return `<span style="color:var(--text-dim);font-size:12.5px;">No cast listed. Extracted automatically from web/API (or use Refresh).</span>`;
   }
-  return castList.map(c => {
+  return castList.map((c, idx) => {
     const name = typeof c === 'string' ? c : c.name;
     const role = typeof c === 'string' ? '' : c.role;
     const photo = typeof c === 'string' ? '' : c.photo;
+    const isEditing = ui.editingCastTarget && ui.editingCastTarget.scope === scope && ui.editingCastTarget.index === idx;
+
+    if (isEditing) {
+      return `
+        <div style="display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);">
+          <div class="field-row" style="gap:6px;">
+            <input id="inline-cast-name" class="input" style="padding:6px 8px;font-size:12.5px;" placeholder="Actor name" value="${esc(name)}" />
+            <input id="inline-cast-role" class="input" style="padding:6px 8px;font-size:12.5px;" placeholder="Role (optional)" value="${esc(role)}" />
+          </div>
+          <input id="inline-cast-photo" class="input" style="padding:6px 8px;font-size:12px;" placeholder="Photo URL (optional)" value="${esc(photo)}" />
+          <div style="display:flex;gap:6px;justify-content:flex-end;">
+            <button type="button" class="btn btn-sm" data-action="cancel-cast-edit">Cancel</button>
+            <button type="button" class="btn btn-primary btn-sm" data-action="save-cast-edit" data-scope="${scope}" data-idx="${idx}">Save</button>
+          </div>
+        </div>
+      `;
+    }
+
     return `
       <div class="cast-item">
         ${photo
@@ -449,9 +469,28 @@ function renderCastListHtml(castList) {
           <span class="cast-name">${esc(name)}</span>
           ${role ? `<span class="cast-role">${esc(role)}</span>` : ''}
         </div>
+        <div class="cast-item-actions">
+          <button type="button" class="meta-mini-btn" data-action="start-cast-edit" data-scope="${scope}" data-idx="${idx}" title="Edit cast member">Edit</button>
+          <button type="button" class="meta-mini-btn danger" data-action="remove-cast-member" data-scope="${scope}" data-idx="${idx}" title="Remove cast member">✕</button>
+        </div>
       </div>
     `;
   }).join('');
+}
+
+function renderDescriptionBlockHtml(desc, scope) {
+  if (ui.editingDescTarget === scope) {
+    return `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <textarea id="inline-desc-input" class="textarea" style="min-height:84px;font-size:13.5px;">${esc(desc || '')}</textarea>
+        <div style="display:flex;gap:6px;justify-content:flex-end;">
+          <button type="button" class="btn btn-sm" data-action="cancel-desc-edit">Cancel</button>
+          <button type="button" class="btn btn-primary btn-sm" data-action="save-desc-edit" data-scope="${scope}">Save Description</button>
+        </div>
+      </div>
+    `;
+  }
+  return `<p class="detail-desc" style="${scope === 'editor' ? 'font-size:13px;margin-bottom:10px;' : ''}">${esc(desc || 'No description.')}</p>`;
 }
 
 function renderOttIconsHtml(ottIds) {
@@ -509,8 +548,14 @@ function renderDetailModalHtml() {
                   ${item.originalLanguage ? `<span class="meta-pill">${esc(item.originalLanguage)}</span>` : ''}
                 </div>
 
-                <div class="detail-section-label">Description</div>
-                <p class="detail-desc">${esc(item.description || 'No description extracted from source.')}</p>
+                <div class="section-label-row">
+                  <div class="detail-section-label">Description</div>
+                  <div class="inline-meta-actions">
+                    <button type="button" class="meta-mini-btn" data-action="start-desc-edit" data-scope="detail">Edit</button>
+                    ${item.description ? `<button type="button" class="meta-mini-btn danger" data-action="remove-desc" data-scope="detail">Remove</button>` : ''}
+                  </div>
+                </div>
+                ${renderDescriptionBlockHtml(item.description, 'detail')}
 
                 <div style="margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;">
                   <a class="btn btn-primary" href="${esc(googleUrl)}" target="_blank" rel="noopener noreferrer">Search on Google ↗</a>
@@ -554,8 +599,14 @@ function renderDetailModalHtml() {
             </div>
 
             <div>
-              <div class="detail-section-label" style="margin-top:0;">Description</div>
-              <p class="detail-desc">${esc(item.description || 'No description extracted from source.')}</p>
+              <div class="section-label-row" style="margin-top:0;">
+                <div class="detail-section-label">Description</div>
+                <div class="inline-meta-actions">
+                  <button type="button" class="meta-mini-btn" data-action="start-desc-edit" data-scope="detail">Edit</button>
+                  ${item.description ? `<button type="button" class="meta-mini-btn danger" data-action="remove-desc" data-scope="detail">Remove</button>` : ''}
+                </div>
+              </div>
+              ${renderDescriptionBlockHtml(item.description, 'detail')}
 
               <div class="field-row" style="margin-top:12px;">
                 <div>
@@ -580,9 +631,14 @@ function renderDetailModalHtml() {
                 ${renderOttIconsHtml(item.ottPlatforms)}
               </div>
 
-              <div class="detail-section-label">Cast</div>
+              <div class="section-label-row">
+                <div class="detail-section-label">Cast</div>
+                <div class="inline-meta-actions">
+                  ${(item.cast || []).length ? `<button type="button" class="meta-mini-btn danger" data-action="clear-all-cast" data-scope="detail">Remove All</button>` : ''}
+                </div>
+              </div>
               <div class="cast-column">
-                ${renderCastListHtml(item.cast)}
+                ${renderCastListHtml(item.cast, 'detail')}
               </div>
 
               <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;">
@@ -841,22 +897,39 @@ function renderEditorModalHtml() {
                   <span class="meta-pill">Pages: ${esc(d.pages || '—')}</span>
                   ${d.originalLanguage ? `<span class="meta-pill">${esc(d.originalLanguage)}</span>` : ''}
                 </div>
-                <p class="detail-desc" style="font-size:13px;">${esc(d.description || 'No description returned by source.')}</p>
+                <div class="section-label-row" style="margin-top:6px;">
+                  <div class="detail-section-label">Description</div>
+                  <div class="inline-meta-actions">
+                    <button type="button" class="meta-mini-btn" data-action="start-desc-edit" data-scope="editor">Edit</button>
+                    ${d.description ? `<button type="button" class="meta-mini-btn danger" data-action="remove-desc" data-scope="editor">Remove</button>` : ''}
+                  </div>
+                </div>
+                ${renderDescriptionBlockHtml(d.description, 'editor')}
               ` : `
                 <div class="meta-pill-row" style="margin-bottom:8px;">
                   <span class="meta-pill">Language: ${esc(d.originalLanguage || 'Detecting...')}</span>
                   ${(d.genres || []).map(g => `<span class="meta-pill">${esc(g)}</span>`).join('')}
                 </div>
-                <p class="detail-desc" style="font-size:13px;margin-bottom:10px;">${esc(d.description || 'No description returned yet.')}</p>
+                <div class="section-label-row" style="margin-top:6px;">
+                  <div class="detail-section-label">Description</div>
+                  <div class="inline-meta-actions">
+                    <button type="button" class="meta-mini-btn" data-action="start-desc-edit" data-scope="editor">Edit</button>
+                    ${d.description ? `<button type="button" class="meta-mini-btn danger" data-action="remove-desc" data-scope="editor">Remove</button>` : ''}
+                  </div>
+                </div>
+                ${renderDescriptionBlockHtml(d.description, 'editor')}
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
                   <span style="font-size:11.5px;color:var(--text-dim);text-transform:uppercase;font-weight:700;">OTT:</span>
                   <div class="ott-icons-row">${renderOttIconsHtml(d.ottPlatforms)}</div>
                 </div>
-                <div style="font-size:11.5px;color:var(--text-dim);text-transform:uppercase;font-weight:700;margin-bottom:6px;">
-                  Cast (${(d.cast || []).length})
+                <div class="section-label-row" style="margin-top:6px;">
+                  <div class="detail-section-label">Cast (${(d.cast || []).length})</div>
+                  <div class="inline-meta-actions">
+                    ${(d.cast || []).length ? `<button type="button" class="meta-mini-btn danger" data-action="clear-all-cast" data-scope="editor">Remove All</button>` : ''}
+                  </div>
                 </div>
-                <div class="cast-column" style="max-height:140px;">
-                  ${renderCastListHtml(d.cast)}
+                <div class="cast-column" style="max-height:160px;">
+                  ${renderCastListHtml(d.cast, 'editor')}
                 </div>
               `}
             </div>
@@ -1140,7 +1213,7 @@ function renderSettingsModalHtml() {
     bodyHtml = `
       <div class="settings-card">
         <label style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;">
-          <span><strong>Quick-Jump Tab Typing</strong><br/><span style="font-size:12.5px;color:var(--text-muted);">Type starting letter(s) of any tab, then press Enter to jump</span></span>
+          <span><strong>Quick-Jump Tab Typing</strong><br/><span style="font-size:12.5px;color:var(--text-muted);">Landing page only: type starting letter(s) of any tab, then press Enter to jump</span></span>
           <input id="set-quickjump" type="checkbox" ${settings.quickJumpEnabled ? 'checked' : ''} />
         </label>
       </div>
@@ -1149,7 +1222,7 @@ function renderSettingsModalHtml() {
         <div><code class="source-tag">Enter</code> Open highlighted tab</div>
         <div><code class="source-tag">← / →</code> Nudge highlighted tab selection</div>
         <div><code class="source-tag">/</code> Focus Landing Page universal search bar</div>
-        <div><code class="source-tag">Esc</code> Clear quick-jump selection or close open modal</div>
+        <div><code class="source-tag">Esc</code> Close modal, clear quick-jump, or return to Home from any tab</div>
       </div>
     `;
   } else if (sec === 'apis') {
@@ -1343,6 +1416,8 @@ function closeModal() {
   ui.editorDraft = null;
   ui.editorEditingId = null;
   ui.detailItemId = null;
+  ui.editingDescTarget = null;
+  ui.editingCastTarget = null;
   ui.confirmPayload = null;
   modalRoot.innerHTML = '';
 }
@@ -1546,6 +1621,110 @@ document.addEventListener('click', async (e) => {
       }
       break;
     }
+    case 'start-desc-edit':
+      if (target.dataset.scope === 'editor') syncEditorInputsToDraft();
+      ui.editingDescTarget = target.dataset.scope;
+      renderModal();
+      document.getElementById('inline-desc-input')?.focus();
+      break;
+    case 'cancel-desc-edit':
+      ui.editingDescTarget = null;
+      renderModal();
+      break;
+    case 'save-desc-edit': {
+      const nextDesc = (document.getElementById('inline-desc-input')?.value || '').trim();
+      const scope = target.dataset.scope;
+      if (scope === 'editor' && ui.editorDraft) {
+        ui.editorDraft.description = nextDesc;
+      } else if (scope === 'detail' && ui.detailItemId) {
+        store.updateItem(ui.detailItemId, { description: nextDesc });
+      }
+      ui.editingDescTarget = null;
+      renderModal();
+      showToast('Description updated');
+      break;
+    }
+    case 'remove-desc': {
+      const scope = target.dataset.scope;
+      if (scope === 'editor' && ui.editorDraft) {
+        syncEditorInputsToDraft();
+        ui.editorDraft.description = '';
+      } else if (scope === 'detail' && ui.detailItemId) {
+        store.updateItem(ui.detailItemId, { description: '' });
+      }
+      ui.editingDescTarget = null;
+      renderModal();
+      showToast('Description removed');
+      break;
+    }
+    case 'start-cast-edit':
+      if (target.dataset.scope === 'editor') syncEditorInputsToDraft();
+      ui.editingCastTarget = { scope: target.dataset.scope, index: Number(target.dataset.idx) };
+      renderModal();
+      document.getElementById('inline-cast-name')?.focus();
+      break;
+    case 'cancel-cast-edit':
+      ui.editingCastTarget = null;
+      renderModal();
+      break;
+    case 'save-cast-edit': {
+      const scope = target.dataset.scope;
+      const idx = Number(target.dataset.idx);
+      const updatedEntry = {
+        name: (document.getElementById('inline-cast-name')?.value || '').trim(),
+        role: (document.getElementById('inline-cast-role')?.value || '').trim(),
+        photo: (document.getElementById('inline-cast-photo')?.value || '').trim()
+      };
+      if (!updatedEntry.name) {
+        showToast('Actor name cannot be empty');
+        break;
+      }
+      if (scope === 'editor' && ui.editorDraft) {
+        const list = [...(ui.editorDraft.cast || [])];
+        list[idx] = updatedEntry;
+        ui.editorDraft.cast = list;
+      } else if (scope === 'detail' && ui.detailItemId) {
+        const item = store.getItem(ui.detailItemId);
+        if (item) {
+          const list = [...(item.cast || [])];
+          list[idx] = updatedEntry;
+          store.updateItem(item.id, { cast: list });
+        }
+      }
+      ui.editingCastTarget = null;
+      renderModal();
+      showToast('Cast member updated');
+      break;
+    }
+    case 'remove-cast-member': {
+      const scope = target.dataset.scope;
+      const idx = Number(target.dataset.idx);
+      if (scope === 'editor' && ui.editorDraft) {
+        syncEditorInputsToDraft();
+        ui.editorDraft.cast = (ui.editorDraft.cast || []).filter((_, i) => i !== idx);
+      } else if (scope === 'detail' && ui.detailItemId) {
+        const item = store.getItem(ui.detailItemId);
+        if (item) {
+          store.updateItem(item.id, { cast: (item.cast || []).filter((_, i) => i !== idx) });
+        }
+      }
+      ui.editingCastTarget = null;
+      renderModal();
+      break;
+    }
+    case 'clear-all-cast': {
+      const scope = target.dataset.scope;
+      if (scope === 'editor' && ui.editorDraft) {
+        syncEditorInputsToDraft();
+        ui.editorDraft.cast = [];
+      } else if (scope === 'detail' && ui.detailItemId) {
+        store.updateItem(ui.detailItemId, { cast: [] });
+      }
+      ui.editingCastTarget = null;
+      renderModal();
+      showToast('Cast cleared');
+      break;
+    }
     case 'reset-crop':
       if (ui.editorDraft) {
         syncEditorInputsToDraft();
@@ -1705,6 +1884,10 @@ document.addEventListener('keydown', (e) => {
       clearQuickJump();
       return;
     }
+    if (ui.route === 'tab') {
+      navigateToLanding();
+      return;
+    }
   }
 
   const tag = document.activeElement?.tagName;
@@ -1717,6 +1900,8 @@ document.addEventListener('keydown', (e) => {
     setTimeout(() => document.getElementById('universal-search-input')?.focus(), 40);
     return;
   }
+
+  if (ui.route !== 'landing') return;
 
   const { tabs, settings } = store.getState();
   if (!settings.quickJumpEnabled || tabs.length === 0) return;
