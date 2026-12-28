@@ -1,0 +1,775 @@
+// ==========================================================================
+// twenty4 — Fast Parallel Multi-Engine Search, YouTube Detector & Auto-Enricher
+// Automatically extracts description, original language, genres, OTT & cast photos.
+// ==========================================================================
+
+import { formatLanguage, matchOttProviderId } from './config.js';
+
+const FETCH_TIMEOUT_MS = 5500;
+
+async function fetchJsonWithTimeout(url, signal, timeoutMs = FETCH_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onParentAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) {
+      clearTimeout(timer);
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    signal.addEventListener('abort', onParentAbort, { once: true });
+  }
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', onParentAbort);
+  }
+}
+
+function stripHtml(html) {
+  if (!html) return '';
+  return String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// ==========================================================================
+// 1. URL & YouTube Video / Playlist Detection
+// ==========================================================================
+export function detectDirectUrl(input) {
+  const trimmed = String(input || '').trim();
+  if (!/^https?:\/\/\S+/i.test(trimmed)) return null;
+
+  try {
+    const u = new URL(trimmed);
+    const host = u.hostname.replace(/^www\./, '').toLowerCase();
+    const isYouTube =
+      host === 'youtube.com' ||
+      host === 'm.youtube.com' ||
+      host === 'music.youtube.com' ||
+      host === 'youtu.be';
+
+    if (isYouTube) {
+      const listId = u.searchParams.get('list');
+      let videoId = u.searchParams.get('v');
+      if (host === 'youtu.be') videoId = u.pathname.slice(1).split('/')[0];
+      if (!videoId && u.pathname.startsWith('/shorts/')) {
+        videoId = u.pathname.split('/')[2];
+      }
+      const isPlaylist = Boolean(listId && (u.pathname.includes('/playlist') || !videoId));
+      return {
+        isUrl: true,
+        isYouTube: true,
+        isPlaylist: Boolean(listId),
+        onlyPlaylist: isPlaylist,
+        videoId: videoId || '',
+        listId: listId || '',
+        url: trimmed,
+        host
+      };
+    }
+
+    return {
+      isUrl: true,
+      isYouTube: false,
+      isPlaylist: false,
+      url: trimmed,
+      host
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function resolveUrlResult(urlInfo, signal) {
+  if (urlInfo.isYouTube) {
+    let title = urlInfo.onlyPlaylist ? 'YouTube Playlist' : 'YouTube Video';
+    let author = 'YouTube';
+    let posterUrl = urlInfo.videoId
+      ? `https://i.ytimg.com/vi/${urlInfo.videoId}/hqdefault.jpg`
+      : '';
+
+    try {
+      const oembed = await fetchJsonWithTimeout(
+        `https://www.youtube.com/oembed?url=${encodeURIComponent(urlInfo.url)}&format=json`,
+        signal,
+        4000
+      );
+      if (oembed.title) title = oembed.title;
+      if (oembed.author_name) author = oembed.author_name;
+      if (oembed.thumbnail_url) posterUrl = oembed.thumbnail_url;
+    } catch {
+      // oEmbed fallback remains usable
+    }
+
+    return {
+      id: `yt_${Date.now()}`,
+      title,
+      year: '',
+      category: urlInfo.isPlaylist ? 'YouTube Playlist' : 'YouTube Video',
+      mediaType: 'media',
+      suggestedTabId: 'documentaries',
+      sourceProvider: 'YouTube',
+      posterUrl,
+      posterCandidates: posterUrl ? [posterUrl] : [],
+      aspectRatio: '16/9',
+      description: `YouTube ${urlInfo.isPlaylist ? 'playlist' : 'video'} by ${author}.`,
+      genres: [urlInfo.isPlaylist ? 'Playlist' : 'YouTube'],
+      originalLanguage: '',
+      cast: [],
+      ottPlatforms: ['youtube'],
+      author,
+      sourceUrl: urlInfo.url,
+      isYouTube: true,
+      isPlaylist: urlInfo.isPlaylist
+    };
+  }
+
+  const cleanHost = urlInfo.host;
+  return {
+    id: `url_${Date.now()}`,
+    title: decodeURIComponent(urlInfo.url.split('/').filter(Boolean).pop() || cleanHost).replace(/[-_]+/g, ' '),
+    year: '',
+    category: `Web Link · ${cleanHost}`,
+    mediaType: 'text',
+    suggestedTabId: 'intellect',
+    sourceProvider: cleanHost,
+    posterUrl: '',
+    posterCandidates: [],
+    aspectRatio: '16/9',
+    description: `External link from ${cleanHost}`,
+    genres: ['Web'],
+    originalLanguage: '',
+    cast: [],
+    ottPlatforms: [],
+    sourceUrl: urlInfo.url,
+    isYouTube: false,
+    isPlaylist: false
+  };
+}
+
+// ==========================================================================
+// 2. Parallel Search Adapters
+// ==========================================================================
+
+async function searchTMDB(q, apis, region, signal) {
+  if (!apis.tmdbKey) return [];
+  const data = await fetchJsonWithTimeout(
+    `https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(apis.tmdbKey)}&query=${encodeURIComponent(q)}&include_adult=false`,
+    signal
+  );
+  return (data.results || [])
+    .filter(r => r.media_type === 'movie' || r.media_type === 'tv')
+    .slice(0, 8)
+    .map(r => {
+      const poster = r.poster_path ? `https://image.tmdb.org/t/p/w780${r.poster_path}` : '';
+      const isDoc = Array.isArray(r.genre_ids) && r.genre_ids.includes(99);
+      return {
+        id: `tmdb_${r.media_type}_${r.id}`,
+        tmdbId: r.id,
+        tmdbType: r.media_type,
+        title: r.title || r.name || 'Untitled',
+        year: (r.release_date || r.first_air_date || '').slice(0, 4),
+        category: isDoc ? 'Documentary' : (r.media_type === 'tv' ? 'TV Show' : 'Movie'),
+        mediaType: 'media',
+        suggestedTabId: isDoc ? 'documentaries' : (r.media_type === 'tv' ? 'shows' : 'movies'),
+        sourceProvider: 'TMDB',
+        posterUrl: poster,
+        posterCandidates: poster ? [poster] : [],
+        aspectRatio: '2/3',
+        description: r.overview || '',
+        genres: [],
+        originalLanguage: formatLanguage(r.original_language),
+        cast: [],
+        ottPlatforms: [],
+        region
+      };
+    });
+}
+
+async function searchOMDb(q, apis, signal) {
+  if (!apis.omdbKey) return [];
+  const data = await fetchJsonWithTimeout(
+    `https://www.omdbapi.com/?apikey=${encodeURIComponent(apis.omdbKey)}&s=${encodeURIComponent(q)}`,
+    signal
+  );
+  if (!data.Search) return [];
+  return data.Search.slice(0, 6).map(r => {
+    const poster = r.Poster && r.Poster !== 'N/A' ? r.Poster : '';
+    return {
+      id: `omdb_${r.imdbID}`,
+      imdbId: r.imdbID,
+      title: r.Title,
+      year: r.Year || '',
+      category: r.Type === 'series' ? 'TV Series' : 'Movie',
+      mediaType: 'media',
+      suggestedTabId: r.Type === 'series' ? 'shows' : 'movies',
+      sourceProvider: 'OMDb',
+      posterUrl: poster,
+      posterCandidates: poster ? [poster] : [],
+      aspectRatio: '2/3',
+      description: '',
+      genres: [],
+      originalLanguage: '',
+      cast: [],
+      ottPlatforms: []
+    };
+  });
+}
+
+async function searchITunes(q, mediaParam, categoryLabel, mediaType, signal) {
+  const data = await fetchJsonWithTimeout(
+    `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=${mediaParam}&limit=6`,
+    signal
+  );
+  return (data.results || []).map(r => {
+    const hdArt = (r.artworkUrl100 || r.artworkUrl60 || '').replace(/100x100bb|60x60bb/, '600x600bb');
+    const isDoc = /documentary/i.test(r.primaryGenreName || '');
+    const suggestedTabId = isDoc
+      ? 'documentaries'
+      : mediaParam === 'tvShow'
+        ? 'shows'
+        : 'movies';
+    return {
+      id: `itunes_${mediaParam}_${r.trackId || r.collectionId || Math.random()}`,
+      title: r.trackName || r.collectionName || 'Untitled',
+      year: (r.releaseDate || '').slice(0, 4),
+      category: isDoc ? 'Documentary' : categoryLabel,
+      mediaType,
+      suggestedTabId,
+      sourceProvider: 'iTunes',
+      posterUrl: hdArt,
+      posterCandidates: hdArt ? [hdArt] : [],
+      aspectRatio: mediaParam === 'music' ? '1/1' : '2/3',
+      description: r.longDescription || r.shortDescription || r.description || '',
+      genres: r.primaryGenreName ? [r.primaryGenreName] : [],
+      originalLanguage: '',
+      cast: [],
+      author: r.artistName || '',
+      ottPlatforms: []
+    };
+  });
+}
+
+async function searchTVMaze(q, signal) {
+  const data = await fetchJsonWithTimeout(
+    `https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`,
+    signal
+  );
+  return (data || []).slice(0, 6).map(({ show }) => {
+    const poster = show.image?.original || show.image?.medium || '';
+    const isDoc = /documentary/i.test(show.type || '') || (show.genres || []).some(g => /documentary/i.test(g));
+    return {
+      id: `tvmaze_${show.id}`,
+      tvmazeId: show.id,
+      title: show.name,
+      year: (show.premiered || '').slice(0, 4),
+      category: isDoc ? 'Documentary' : (show.type || 'TV Show'),
+      mediaType: 'media',
+      suggestedTabId: isDoc ? 'documentaries' : 'shows',
+      sourceProvider: 'TVMaze',
+      posterUrl: poster,
+      posterCandidates: poster ? [poster] : [],
+      aspectRatio: '2/3',
+      description: stripHtml(show.summary),
+      genres: Array.isArray(show.genres) ? show.genres : [],
+      originalLanguage: show.language || '',
+      cast: [],
+      ottPlatforms: []
+    };
+  });
+}
+
+async function searchGoogleBooks(q, apis, signal) {
+  const keyPart = apis.googleBooksKey ? `&key=${encodeURIComponent(apis.googleBooksKey)}` : '';
+  const data = await fetchJsonWithTimeout(
+    `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=6${keyPart}`,
+    signal
+  );
+  return (data.items || []).map(item => {
+    const v = item.volumeInfo || {};
+    let thumb = v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail || '';
+    if (thumb) {
+      thumb = thumb.replace(/^http:/, 'https:').replace('&edge=curl', '').replace('zoom=1', 'zoom=2');
+    }
+    return {
+      id: `gbooks_${item.id}`,
+      title: v.title || 'Untitled Book',
+      year: (v.publishedDate || '').slice(0, 4),
+      category: 'Book',
+      mediaType: 'book',
+      suggestedTabId: 'books',
+      sourceProvider: 'Google Books',
+      posterUrl: thumb,
+      posterCandidates: thumb ? [thumb] : [],
+      aspectRatio: '2/3',
+      description: v.description || '',
+      genres: Array.isArray(v.categories) ? v.categories : [],
+      originalLanguage: formatLanguage(v.language),
+      author: Array.isArray(v.authors) ? v.authors.join(', ') : '',
+      pages: v.pageCount ? String(v.pageCount) : '',
+      seriesName: '',
+      seriesTotal: '',
+      cast: [],
+      ottPlatforms: []
+    };
+  });
+}
+
+async function searchOpenLibrary(q, signal) {
+  const data = await fetchJsonWithTimeout(
+    `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=6&fields=key,title,author_name,first_publish_year,cover_i,number_of_pages_median,language,subject`,
+    signal
+  );
+  return (data.docs || []).map(doc => {
+    const cover = doc.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg` : '';
+    return {
+      id: `openlib_${doc.key}`,
+      title: doc.title || 'Untitled Book',
+      year: doc.first_publish_year ? String(doc.first_publish_year) : '',
+      category: 'Book',
+      mediaType: 'book',
+      suggestedTabId: 'books',
+      sourceProvider: 'Open Library',
+      posterUrl: cover,
+      posterCandidates: cover ? [cover] : [],
+      aspectRatio: '2/3',
+      description: '',
+      genres: Array.isArray(doc.subject) ? doc.subject.slice(0, 3) : [],
+      originalLanguage: Array.isArray(doc.language) ? formatLanguage(doc.language[0]) : '',
+      author: Array.isArray(doc.author_name) ? doc.author_name.slice(0, 2).join(', ') : '',
+      pages: doc.number_of_pages_median ? String(doc.number_of_pages_median) : '',
+      seriesName: '',
+      seriesTotal: '',
+      cast: [],
+      ottPlatforms: []
+    };
+  });
+}
+
+async function searchJikan(q, type, signal) {
+  const data = await fetchJsonWithTimeout(
+    `https://api.jikan.moe/v4/${type}?q=${encodeURIComponent(q)}&limit=5`,
+    signal
+  );
+  return (data.data || []).map(entry => {
+    const poster = entry.images?.jpg?.large_image_url || entry.images?.jpg?.image_url || '';
+    const isManga = type === 'manga';
+    const isMovie = entry.type === 'Movie';
+    return {
+      id: `jikan_${type}_${entry.mal_id}`,
+      title: entry.title_english || entry.title || 'Untitled',
+      year: entry.year ? String(entry.year) : (entry.published?.prop?.from?.year ? String(entry.published.prop.from.year) : ''),
+      category: isManga ? 'Manga / Comic' : (entry.type || 'Anime'),
+      mediaType: isManga ? 'comic' : 'media',
+      suggestedTabId: isManga ? 'comics' : (isMovie ? 'movies' : 'shows'),
+      sourceProvider: 'Jikan',
+      posterUrl: poster,
+      posterCandidates: poster ? [poster] : [],
+      aspectRatio: '2/3',
+      description: entry.synopsis || '',
+      genres: (entry.genres || []).map(g => g.name),
+      originalLanguage: 'Japanese',
+      author: isManga && entry.authors ? entry.authors.map(a => a.name).join(', ') : '',
+      cast: [],
+      ottPlatforms: []
+    };
+  });
+}
+
+async function searchWikipedia(q, signal) {
+  const url = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=6&prop=pageimages|extracts&piprop=thumbnail&pithumbsize=500&exintro=1&explaintext=1&exsentences=3&format=json&origin=*`;
+  const data = await fetchJsonWithTimeout(url, signal);
+  const pages = Object.values(data.query?.pages || {});
+  return pages
+    .sort((a, b) => (a.index || 0) - (b.index || 0))
+    .map(p => {
+      const poster = p.thumbnail?.source || '';
+      const isDoc = /documentary/i.test(p.extract || '');
+      const isShow = /television series|tv series|miniseries/i.test(p.extract || '');
+      return {
+        id: `wiki_${p.pageid}`,
+        wikiTitle: p.title,
+        title: p.title,
+        year: '',
+        category: isDoc ? 'Documentary (Wiki)' : isShow ? 'TV Show (Wiki)' : 'Universal / Wiki',
+        mediaType: 'media',
+        suggestedTabId: isDoc ? 'documentaries' : isShow ? 'shows' : 'movies',
+        sourceProvider: 'Wikipedia',
+        posterUrl: poster,
+        posterCandidates: poster ? [poster] : [],
+        aspectRatio: '2/3',
+        description: p.extract || '',
+        genres: [],
+        originalLanguage: '',
+        cast: [],
+        ottPlatforms: [],
+        sourceUrl: `https://en.wikipedia.org/?curid=${p.pageid}`
+      };
+    });
+}
+
+async function searchGoogleCSE(q, apis, signal) {
+  if (!apis.googleCseKey || !apis.googleCseCx) return [];
+  const url = `https://www.googleapis.com/customsearch/v1?key=${encodeURIComponent(apis.googleCseKey)}&cx=${encodeURIComponent(apis.googleCseCx)}&q=${encodeURIComponent(q)}&num=5`;
+  const data = await fetchJsonWithTimeout(url, signal);
+  return (data.items || []).map((item, idx) => {
+    const img = item.pagemap?.cse_image?.[0]?.src || item.pagemap?.cse_thumbnail?.[0]?.src || '';
+    return {
+      id: `gcse_${idx}_${Date.now()}`,
+      title: item.title,
+      year: '',
+      category: 'Google Web',
+      mediaType: 'media',
+      suggestedTabId: 'movies',
+      sourceProvider: 'Google CSE',
+      posterUrl: img,
+      posterCandidates: img ? [img] : [],
+      aspectRatio: '2/3',
+      description: item.snippet || '',
+      genres: [],
+      originalLanguage: '',
+      cast: [],
+      ottPlatforms: [],
+      sourceUrl: item.link || ''
+    };
+  });
+}
+
+// ==========================================================================
+// 3. Parallel Orchestrator
+// ==========================================================================
+export async function runParallelSearch(query, { filter = 'all', apis = {}, region = 'IN', signal } = {}) {
+  const trimmed = String(query || '').trim();
+  if (!trimmed) return { results: [], stats: [] };
+
+  const urlInfo = detectDirectUrl(trimmed);
+  if (urlInfo) {
+    const urlItem = await resolveUrlResult(urlInfo, signal);
+    return {
+      results: [urlItem],
+      stats: [{ engine: urlInfo.isYouTube ? 'YouTube' : 'Direct URL', ok: true, count: 1 }]
+    };
+  }
+
+  const tasks = [];
+  const addTask = (name, fn) => {
+    const started = performance.now();
+    tasks.push(
+      fn()
+        .then(items => ({ name, ok: true, items, ms: Math.round(performance.now() - started) }))
+        .catch(() => ({ name, ok: false, items: [], ms: Math.round(performance.now() - started) }))
+    );
+  };
+
+  if (filter === 'all' || filter === 'media') {
+    if (apis.tmdbKey) addTask('TMDB', () => searchTMDB(trimmed, apis, region, signal));
+    if (apis.omdbKey) addTask('OMDb', () => searchOMDb(trimmed, apis, signal));
+    addTask('iTunes Film', () => searchITunes(trimmed, 'movie', 'Movie', 'media', signal));
+    addTask('TVMaze', () => searchTVMaze(trimmed, signal));
+    addTask('Jikan Anime', () => searchJikan(trimmed, 'anime', signal));
+  }
+
+  if (filter === 'all' || filter === 'books') {
+    addTask('Google Books', () => searchGoogleBooks(trimmed, apis, signal));
+    addTask('Open Library', () => searchOpenLibrary(trimmed, signal));
+  }
+
+  if (filter === 'all' || filter === 'comics') {
+    addTask('Jikan Manga', () => searchJikan(trimmed, 'manga', signal));
+  }
+
+  if (filter === 'all' || filter === 'music') {
+    addTask('iTunes Music', () => searchITunes(trimmed, 'music', 'Music', 'media', signal));
+  }
+
+  addTask('Wikipedia', () => searchWikipedia(trimmed, signal));
+  if (apis.googleCseKey && apis.googleCseCx) {
+    addTask('Google CSE', () => searchGoogleCSE(trimmed, apis, signal));
+  }
+
+  const settled = await Promise.all(tasks);
+  const stats = settled.map(s => ({ engine: s.name, ok: s.ok, count: s.items.length, ms: s.ms }));
+
+  const qLower = trimmed.toLowerCase();
+  const seen = new Map();
+
+  for (const bucket of settled) {
+    for (const item of bucket.items) {
+      const key = `${item.title.toLowerCase().replace(/[^a-z0-9]/g, '')}_${item.mediaType}`;
+      const existing = seen.get(key);
+      if (existing) {
+        if (item.posterUrl && !existing.posterCandidates.includes(item.posterUrl)) {
+          existing.posterCandidates.push(item.posterUrl);
+        }
+        if (!existing.posterUrl && item.posterUrl) existing.posterUrl = item.posterUrl;
+        if (!existing.description && item.description) existing.description = item.description;
+        if (!existing.originalLanguage && item.originalLanguage) existing.originalLanguage = item.originalLanguage;
+        if (!existing.author && item.author) existing.author = item.author;
+        if (!existing.pages && item.pages) existing.pages = item.pages;
+        if (existing.genres.length === 0 && item.genres.length > 0) existing.genres = item.genres;
+        if (!existing.tmdbId && item.tmdbId) {
+          existing.tmdbId = item.tmdbId;
+          existing.tmdbType = item.tmdbType;
+        }
+        if (!existing.tvmazeId && item.tvmazeId) existing.tvmazeId = item.tvmazeId;
+      } else {
+        seen.set(key, item);
+      }
+    }
+  }
+
+  const scored = Array.from(seen.values()).map(item => {
+    const t = item.title.toLowerCase();
+    let score = 0;
+    if (t === qLower) score += 100;
+    else if (t.startsWith(qLower)) score += 60;
+    else if (t.includes(qLower)) score += 35;
+    if (item.sourceProvider === 'TMDB') score += 20;
+    if (item.posterUrl) score += 15;
+    if (item.description) score += 10;
+    return { item, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  return {
+    results: scored.map(s => s.item).slice(0, 28),
+    stats
+  };
+}
+
+// ==========================================================================
+// 4. Keyless Wikipedia + Wikidata Enricher (Original Language, Genres, OTT, Cast Photos!)
+// ==========================================================================
+async function enrichFromWikidata(title, year) {
+  const out = { description: '', originalLanguage: '', genres: [], cast: [], ottPlatforms: [] };
+  if (!title) return out;
+
+  try {
+    const searchQ = year ? `${title} ${year}` : title;
+    const wpSearch = await fetchJsonWithTimeout(
+      `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(searchQ)}&gsrlimit=3&prop=pageprops|extracts&ppprop=wikibase_item&exintro=1&explaintext=1&exsentences=4&format=json&origin=*`,
+      null,
+      5000
+    );
+    const pages = Object.values(wpSearch.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+    const best = pages[0];
+    if (!best) return out;
+    if (best.extract) out.description = best.extract;
+
+    const qid = best.pageprops?.wikibase_item;
+    if (!qid) return out;
+
+    const wdEntity = await fetchJsonWithTimeout(
+      `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(qid)}&props=claims&format=json&origin=*`,
+      null,
+      5000
+    );
+    const claims = wdEntity.entities?.[qid]?.claims || {};
+
+    const extractIds = (prop, limit = 10) =>
+      (claims[prop] || [])
+        .map(c => c.mainsnak?.datavalue?.value?.id)
+        .filter(Boolean)
+        .slice(0, limit);
+
+    const langIds = extractIds('P364', 1);      // Original language
+    const genreIds = extractIds('P136', 4);     // Genres
+    const castIds = extractIds('P161', 10);     // Cast members
+    const distIds = extractIds('P750', 6);      // Distributed by (OTT check)
+
+    const allIds = [...new Set([...langIds, ...genreIds, ...castIds, ...distIds])];
+    if (allIds.length === 0) return out;
+
+    const labelsData = await fetchJsonWithTimeout(
+      `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(allIds.join('|'))}&props=labels|sitelinks&languages=en&sitefilter=enwiki&format=json&origin=*`,
+      null,
+      5000
+    );
+    const entities = labelsData.entities || {};
+    const labelOf = (id) => entities[id]?.labels?.en?.value || '';
+
+    if (langIds[0]) out.originalLanguage = formatLanguage(labelOf(langIds[0]));
+    out.genres = genreIds.map(labelOf).filter(Boolean);
+
+    const ottSet = new Set();
+    distIds.forEach(id => {
+      const m = matchOttProviderId(labelOf(id));
+      if (m) ottSet.add(m);
+    });
+    out.ottPlatforms = Array.from(ottSet);
+
+    // Fetch real actor portrait photos from English Wikipedia pageimages in one batch!
+    if (castIds.length > 0) {
+      const castEntries = castIds
+        .map(id => ({
+          name: labelOf(id),
+          wikiTitle: entities[id]?.sitelinks?.enwiki?.title || labelOf(id)
+        }))
+        .filter(c => c.name);
+
+      const titlesParam = castEntries.map(c => c.wikiTitle).join('|');
+      let photoByTitle = {};
+      if (titlesParam) {
+        try {
+          const imgRes = await fetchJsonWithTimeout(
+            `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(titlesParam)}&prop=pageimages&piprop=thumbnail&pithumbsize=180&redirects=1&format=json&origin=*`,
+            null,
+            5000
+          );
+          const normMap = {};
+          (imgRes.query?.normalized || []).forEach(n => { normMap[n.to] = n.from; });
+          (imgRes.query?.redirects || []).forEach(r => { normMap[r.to] = normMap[r.from] || r.from; });
+          Object.values(imgRes.query?.pages || {}).forEach(p => {
+            if (p.thumbnail?.source) {
+              photoByTitle[p.title] = p.thumbnail.source;
+              if (normMap[p.title]) photoByTitle[normMap[p.title]] = p.thumbnail.source;
+            }
+          });
+        } catch {
+          // Photos optional if Wikipedia rate-limits
+        }
+      }
+
+      out.cast = castEntries.map(c => ({
+        name: c.name,
+        role: '',
+        photo: photoByTitle[c.wikiTitle] || photoByTitle[c.name] || ''
+      }));
+    }
+  } catch {
+    // Non-fatal
+  }
+
+  return out;
+}
+
+// ==========================================================================
+// 5. Full Automatic Metadata Extractor (TMDB -> TVMaze -> OMDb -> Wikidata)
+// ==========================================================================
+export async function enrichItemDetails(item, { apis = {}, region = 'IN' } = {}) {
+  const enriched = {
+    ...item,
+    cast: Array.isArray(item.cast) ? [...item.cast] : [],
+    genres: Array.isArray(item.genres) ? [...item.genres] : [],
+    ottPlatforms: Array.isArray(item.ottPlatforms) ? [...item.ottPlatforms] : []
+  };
+
+  // Step A: If TMDB API key is configured, resolve tmdbId automatically even if item came from another engine
+  if (apis.tmdbKey && !enriched.tmdbId && enriched.title && enriched.mediaType !== 'book') {
+    try {
+      const mRes = await fetchJsonWithTimeout(
+        `https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(apis.tmdbKey)}&query=${encodeURIComponent(enriched.title)}&include_adult=false`,
+        null,
+        4500
+      );
+      const hit = (mRes.results || []).find(r => r.media_type === 'movie' || r.media_type === 'tv');
+      if (hit) {
+        enriched.tmdbId = hit.id;
+        enriched.tmdbType = hit.media_type;
+      }
+    } catch {
+      // Ignore
+    }
+  }
+
+  // Step B: TMDB full details (description, genres, original_language, cast WITH PHOTOS, OTT providers)
+  if (enriched.tmdbId && apis.tmdbKey) {
+    try {
+      const type = enriched.tmdbType || 'movie';
+      const data = await fetchJsonWithTimeout(
+        `https://api.themoviedb.org/3/${type}/${enriched.tmdbId}?api_key=${encodeURIComponent(apis.tmdbKey)}&append_to_response=credits,watch/providers`,
+        null,
+        5000
+      );
+      if (data.overview) enriched.description = data.overview;
+      if (Array.isArray(data.genres) && data.genres.length) {
+        enriched.genres = data.genres.map(g => g.name);
+      }
+      if (data.original_language) enriched.originalLanguage = formatLanguage(data.original_language);
+      if (data.credits?.cast?.length) {
+        enriched.cast = data.credits.cast.slice(0, 12).map(c => ({
+          name: c.name,
+          role: c.character || '',
+          photo: c.profile_path ? `https://image.tmdb.org/t/p/w185${c.profile_path}` : ''
+        }));
+      }
+      const provData = data['watch/providers']?.results?.[region] || data['watch/providers']?.results?.US;
+      if (provData) {
+        const allProvs = [
+          ...(provData.flatrate || []),
+          ...(provData.free || []),
+          ...(provData.ads || [])
+        ];
+        const ottSet = new Set(enriched.ottPlatforms || []);
+        allProvs.forEach(p => {
+          const matched = matchOttProviderId(p.provider_name);
+          if (matched) ottSet.add(matched);
+        });
+        enriched.ottPlatforms = Array.from(ottSet);
+      }
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  // Step C: TVMaze cast WITH PHOTOS (keyless!)
+  if (enriched.tvmazeId && enriched.cast.length === 0) {
+    try {
+      const castData = await fetchJsonWithTimeout(
+        `https://api.tvmaze.com/shows/${enriched.tvmazeId}/cast`,
+        null,
+        4500
+      );
+      if (Array.isArray(castData)) {
+        enriched.cast = castData.slice(0, 12).map(c => ({
+          name: c.person?.name || '',
+          role: c.character?.name || '',
+          photo: c.person?.image?.medium || c.person?.image?.original || ''
+        })).filter(c => c.name);
+      }
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  // Step D: OMDb enrichment (if key configured)
+  if (enriched.imdbId && apis.omdbKey) {
+    try {
+      const data = await fetchJsonWithTimeout(
+        `https://www.omdbapi.com/?apikey=${encodeURIComponent(apis.omdbKey)}&i=${encodeURIComponent(enriched.imdbId)}&plot=full`,
+        null,
+        4500
+      );
+      if (data.Plot && data.Plot !== 'N/A' && !enriched.description) enriched.description = data.Plot;
+      if (data.Genre && data.Genre !== 'N/A' && !enriched.genres.length) {
+        enriched.genres = data.Genre.split(',').map(s => s.trim());
+      }
+      if (data.Language && data.Language !== 'N/A' && !enriched.originalLanguage) {
+        enriched.originalLanguage = data.Language.split(',')[0].trim();
+      }
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  // Step E: Keyless Wikipedia + Wikidata automatic extractor for any missing language, description, genres, OTT, or cast photos!
+  const needsAutoExtract =
+    !enriched.isYouTube &&
+    enriched.mediaType !== 'book' &&
+    (!enriched.originalLanguage || !enriched.description || enriched.cast.length === 0 || enriched.genres.length === 0);
+
+  if (needsAutoExtract && enriched.title) {
+    const wd = await enrichFromWikidata(enriched.title, enriched.year);
+    if (!enriched.description && wd.description) enriched.description = wd.description;
+    if (!enriched.originalLanguage && wd.originalLanguage) enriched.originalLanguage = wd.originalLanguage;
+    if (enriched.genres.length === 0 && wd.genres.length) enriched.genres = wd.genres;
+    if (enriched.cast.length === 0 && wd.cast.length) enriched.cast = wd.cast;
+    if (wd.ottPlatforms.length) {
+      const ottSet = new Set([...enriched.ottPlatforms, ...wd.ottPlatforms]);
+      enriched.ottPlatforms = Array.from(ottSet);
+    }
+  }
+
+  return enriched;
+}

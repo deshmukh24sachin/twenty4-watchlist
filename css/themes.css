@@ -1,0 +1,54 @@
+/* ==========================================================================
+   twenty4 — UI Version Theme Slots (v1 – v4)
+   Future complex UI styles plug directly into body[data-ui-version="..."].
+   ========================================================================== */
+
+/* Version 1: Clean Foundation Dark (Default Base) */
+body[data-ui-version="v1"] {
+  --bg: #0b0b0e;
+  --surface: #141419;
+  --surface-2: #1c1c24;
+  --accent: #e11d48;
+  --accent-soft: rgba(225, 29, 72, 0.14);
+}
+
+/* Version 2: Ambient Cinema Glow (Crimson Glass Hook) */
+body[data-ui-version="v2"] {
+  --bg: #090506;
+  --surface: rgba(26, 12, 16, 0.78);
+  --surface-2: rgba(38, 17, 23, 0.85);
+  --border: rgba(225, 29, 72, 0.22);
+  --border-strong: rgba(225, 29, 72, 0.42);
+  --accent: #e11d48;
+  --accent-soft: rgba(225, 29, 72, 0.2);
+}
+
+body[data-ui-version="v2"] #ambient-canvas-layer {
+  background: radial-gradient(circle at 50% 15%, rgba(225, 29, 72, 0.16), transparent 55%);
+}
+
+/* Version 3: Minimal Editorial Light */
+body[data-ui-version="v3"] {
+  --bg: #f6f6f4;
+  --surface: #ffffff;
+  --surface-2: #eeeeea;
+  --surface-hover: #e5e5df;
+  --border: #dcdcd4;
+  --border-strong: #c2c2b8;
+  --text: #141416;
+  --text-muted: #52525b;
+  --text-dim: #71717a;
+  --accent: #18181b;
+  --accent-soft: rgba(24, 24, 27, 0.08);
+}
+
+/* Version 4: Custom UI Slot (Reserved for Next Complex UI Build) */
+body[data-ui-version="v4"] {
+  --bg: #070a12;
+  --surface: #0f1626;
+  --surface-2: #162036;
+  --border: #22304d;
+  --border-strong: #32466e;
+  --accent: #38bdf8;
+  --accent-soft: rgba(56, 189, 248, 0.16);
+}
