@@ -1,29 +1,35 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>24</title>
+
+  <!-- PWA & Mobile App Metadata -->
   <meta name="theme-color" content="#090506" />
-  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="24" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%20%20%20%3Cdefs%3E%20%20%20%20%20%3CradialGradient%20id%3D%22glow%22%20cx%3D%2250%25%22%20cy%3D%2235%25%22%20r%3D%2265%25%22%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ef4444%22%20stop-opacity%3D%220.45%22/%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23991b1b%22%20stop-opacity%3D%220.22%22/%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23090506%22%20stop-opacity%3D%221%22/%3E%20%20%20%20%20%3C/radialGradient%3E%20%20%20%20%20%3ClinearGradient%20id%3D%22accent%22%20x1%3D%220%25%22%20y1%3D%220%25%22%20x2%3D%22100%25%22%20y2%3D%22100%25%22%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23f87171%22/%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23ef4444%22/%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23be123c%22/%3E%20%20%20%20%20%3C/linearGradient%3E%20%20%20%3C/defs%3E%20%20%20%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22116%22%20fill%3D%22%23090506%22/%3E%20%20%20%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22116%22%20fill%3D%22url%28%23glow%29%22/%3E%20%20%20%3Crect%20x%3D%2220%22%20y%3D%2220%22%20width%3D%22472%22%20height%3D%22472%22%20rx%3D%22100%22%20fill%3D%22none%22%20stroke%3D%22rgba%28248%2C113%2C113%2C0.35%29%22%20stroke-width%3D%226%22/%3E%20%20%20%3Cpath%20d%3D%22M180%20128h152c22%200%2040%2018%2040%2040v216l-116-66-116%2066V168c0-22%2018-40%2040-40z%22%20fill%3D%22url%28%23accent%29%22/%3E%20%20%20%3Cpath%20d%3D%22M232%20206v76l64-38z%22%20fill%3D%22%23090506%22%20fill-opacity%3D%220.82%22/%3E%20%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%20%20%20%3Cdefs%3E%20%20%20%20%20%3CradialGradient%20id%3D%22glow%22%20cx%3D%2250%25%22%20cy%3D%2235%25%22%20r%3D%2265%25%22%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ef4444%22%20stop-opacity%3D%220.45%22/%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%2255%25%22%20stop-color%3D%22%23991b1b%22%20stop-opacity%3D%220.22%22/%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23090506%22%20stop-opacity%3D%221%22/%3E%20%20%20%20%20%3C/radialGradient%3E%20%20%20%20%20%3ClinearGradient%20id%3D%22accent%22%20x1%3D%220%25%22%20y1%3D%220%25%22%20x2%3D%22100%25%22%20y2%3D%22100%25%22%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23f87171%22/%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23ef4444%22/%3E%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23be123c%22/%3E%20%20%20%20%20%3C/linearGradient%3E%20%20%20%3C/defs%3E%20%20%20%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22116%22%20fill%3D%22%23090506%22/%3E%20%20%20%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22116%22%20fill%3D%22url%28%23glow%29%22/%3E%20%20%20%3Crect%20x%3D%2220%22%20y%3D%2220%22%20width%3D%22472%22%20height%3D%22472%22%20rx%3D%22100%22%20fill%3D%22none%22%20stroke%3D%22rgba%28248%2C113%2C113%2C0.35%29%22%20stroke-width%3D%226%22/%3E%20%20%20%3Cpath%20d%3D%22M180%20128h152c22%200%2040%2018%2040%2040v216l-116-66-116%2066V168c0-22%2018-40%2040-40z%22%20fill%3D%22url%28%23accent%29%22/%3E%20%20%20%3Cpath%20d%3D%22M232%20206v76l64-38z%22%20fill%3D%22%23090506%22%20fill-opacity%3D%220.82%22/%3E%20%3C/svg%3E" />
-  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%20%2224%22%2C%20%22short_name%22%3A%20%2224%22%2C%20%22description%22%3A%20%22Minimal%20red%20glassmorphism%20watchlist%20for%20movies%2C%20shows%2C%20documentaries%2C%20and%20books.%22%2C%20%22start_url%22%3A%20%22.%22%2C%20%22display%22%3A%20%22standalone%22%2C%20%22background_color%22%3A%20%22%23090506%22%2C%20%22theme_color%22%3A%20%22%23090506%22%2C%20%22icons%22%3A%20%5B%7B%22src%22%3A%20%22data%3Aimage/svg%2Bxml%2C%253Csvg%2520xmlns%253D%2522http%253A//www.w3.org/2000/svg%2522%2520viewBox%253D%25220%25200%2520512%2520512%2522%253E%2520%2520%2520%253Cdefs%253E%2520%2520%2520%2520%2520%253CradialGradient%2520id%253D%2522glow%2522%2520cx%253D%252250%2525%2522%2520cy%253D%252235%2525%2522%2520r%253D%252265%2525%2522%253E%2520%2520%2520%2520%2520%2520%2520%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%2523ef4444%2522%2520stop-opacity%253D%25220.45%2522/%253E%2520%2520%2520%2520%2520%2520%2520%253Cstop%2520offset%253D%252255%2525%2522%2520stop-color%253D%2522%2523991b1b%2522%2520stop-opacity%253D%25220.22%2522/%253E%2520%2520%2520%2520%2520%2520%2520%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523090506%2522%2520stop-opacity%253D%25221%2522/%253E%2520%2520%2520%2520%2520%253C/radialGradient%253E%2520%2520%2520%2520%2520%253ClinearGradient%2520id%253D%2522accent%2522%2520x1%253D%25220%2525%2522%2520y1%253D%25220%2525%2522%2520x2%253D%2522100%2525%2522%2520y2%253D%2522100%2525%2522%253E%2520%2520%2520%2520%2520%2520%2520%253Cstop%2520offset%253D%25220%2525%2522%2520stop-color%253D%2522%2523f87171%2522/%253E%2520%2520%2520%2520%2520%2520%2520%253Cstop%2520offset%253D%252250%2525%2522%2520stop-color%253D%2522%2523ef4444%2522/%253E%2520%2520%2520%2520%2520%2520%2520%253Cstop%2520offset%253D%2522100%2525%2522%2520stop-color%253D%2522%2523be123c%2522/%253E%2520%2520%2520%2520%2520%253C/linearGradient%253E%2520%2520%2520%253C/defs%253E%2520%2520%2520%253Crect%2520width%253D%2522512%2522%2520height%253D%2522512%2522%2520rx%253D%2522116%2522%2520fill%253D%2522%2523090506%2522/%253E%2520%2520%2520%253Crect%2520width%253D%2522512%2522%2520height%253D%2522512%2522%2520rx%253D%2522116%2522%2520fill%253D%2522url%2528%2523glow%2529%2522/%253E%2520%2520%2520%253Crect%2520x%253D%252220%2522%2520y%253D%252220%2522%2520width%253D%2522472%2522%2520height%253D%2522472%2522%2520rx%253D%2522100%2522%2520fill%253D%2522none%2522%2520stroke%253D%2522rgba%2528248%252C113%252C113%252C0.35%2529%2522%2520stroke-width%253D%25226%2522/%253E%2520%2520%2520%253Cpath%2520d%253D%2522M180%2520128h152c22%25200%252040%252018%252040%252040v216l-116-66-116%252066V168c0-22%252018-40%252040-40z%2522%2520fill%253D%2522url%2528%2523accent%2529%2522/%253E%2520%2520%2520%253Cpath%2520d%253D%2522M232%2520206v76l64-38z%2522%2520fill%253D%2522%2523090506%2522%2520fill-opacity%253D%25220.82%2522/%253E%2520%253C/svg%253E%22%2C%20%22sizes%22%3A%20%22any%22%2C%20%22type%22%3A%20%22image/svg%2Bxml%22%2C%20%22purpose%22%3A%20%22any%20maskable%22%7D%5D%7D" />
+  <meta name="application-name" content="24" />
+
+  <!-- Embedded Red Crimson Bookmark-Play SVG App Icon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3CradialGradient id='bg' cx='50%25' cy='30%25' r='75%25'%3E%3Cstop offset='0%25' stop-color='%232a090d'/%3E%3Cstop offset='100%25' stop-color='%23090506'/%3E%3C/radialGradient%3E%3ClinearGradient id='bm' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23ef4444'/%3E%3Cstop offset='100%25' stop-color='%23991b1b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='116' fill='url(%23bg)'/%3E%3Cpath d='M156 108c0-15.5 12.5-28 28-28h144c15.5 0 28 12.5 28 28v304l-100-64-100 64V108z' fill='url(%23bm)'/%3E%3Cpath d='M228 188l76 46-76 46v-92z' fill='%23090506' opacity='0.9'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3CradialGradient id='bg' cx='50%25' cy='30%25' r='75%25'%3E%3Cstop offset='0%25' stop-color='%232a090d'/%3E%3Cstop offset='100%25' stop-color='%23090506'/%3E%3C/radialGradient%3E%3ClinearGradient id='bm' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23ef4444'/%3E%3Cstop offset='100%25' stop-color='%23991b1b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='116' fill='url(%23bg)'/%3E%3Cpath d='M156 108c0-15.5 12.5-28 28-28h144c15.5 0 28 12.5 28 28v304l-100-64-100 64V108z' fill='url(%23bm)'/%3E%3Cpath d='M228 188l76 46-76 46v-92z' fill='%23090506' opacity='0.9'/%3E%3C/svg%3E" />
+  <link rel="manifest" id="pwa-manifest" href="data:application/manifest+json,%7B%22name%22%3A%2224%22%2C%22short_name%22%3A%2224%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23090506%22%2C%22theme_color%22%3A%22%23090506%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%2520viewBox%3D%270%25200%2520512%2520512%27%253E%253Crect%2520width%3D%27512%27%2520height%3D%27512%27%2520rx%3D%27116%27%2520fill%3D%27%2523090506%27%2F%253E%253Cpath%2520d%3D%27M156%2520108c0-15.5%252012.5-28%252028-28h144c15.5%25200%252028%252012.5%252028%252028v304l-100-64-100%252064V108z%27%2520fill%3D%27%2523dc2626%27%2F%253E%253Cpath%2520d%3D%27M228%2520188l76%252046-76%252046v-92z%27%2520fill%3D%27%2523090506%27%2F%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22512x512%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+
   <style>
     :root {
       --bg-base: #090506;
-      --glass-bg: rgba(255, 255, 255, 0.045);
-      --glass-bg-hover: rgba(255, 255, 255, 0.085);
-      --glass-bg-strong: rgba(20, 12, 14, 0.8);
-      --glass-border: rgba(255, 255, 255, 0.11);
-      --glass-border-hover: rgba(239, 68, 68, 0.4);
-      --amber-glow: rgba(220, 38, 38, 0.25);
-      --teal-glow: rgba(159, 18, 57, 0.22);
+      --glass-bg: rgba(24, 10, 13, 0.74);
+      --glass-border: rgba(255, 255, 255, 0.09);
+      --crimson-border: rgba(239, 68, 68, 0.38);
     }
 
     * {
@@ -36,157 +42,234 @@
       padding: 0;
       min-height: 100%;
       background-color: var(--bg-base);
-      color: #f3f4f6;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #f8f4f5;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       overflow-x: hidden;
-      -webkit-font-smoothing: antialiased;
     }
 
-    /* Ambient Cinema Glow Background */
-    .ambient-canvas {
+    /* Ambient Crimson Cinema Glow */
+    .ambient-backdrop {
       position: fixed;
       inset: 0;
       z-index: 0;
-      overflow: hidden;
       pointer-events: none;
-      background: radial-gradient(circle at 50% 0%, #1a090c 0%, #090506 72%);
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 22% 38%, rgba(165, 24, 34, 0.22) 0%, rgba(9, 5, 6, 0) 52%),
+        radial-gradient(circle at 78% 24%, rgba(127, 22, 30, 0.16) 0%, rgba(9, 5, 6, 0) 48%),
+        radial-gradient(circle at 50% 85%, rgba(110, 18, 25, 0.14) 0%, rgba(9, 5, 6, 0) 55%),
+        #090506;
     }
 
-    .orb {
+    .ambient-orb {
       position: absolute;
       border-radius: 9999px;
-      filter: blur(110px);
-      opacity: 0.85;
-      will-change: transform;
+      filter: blur(95px);
+      opacity: 0.52;
+      animation: drift 20s ease-in-out infinite alternate;
     }
 
-    .orb-amber {
-      width: 54vw;
-      height: 54vw;
-      max-width: 720px;
-      max-height: 720px;
-      top: -16%;
-      left: -10%;
-      background: radial-gradient(circle, rgba(220, 38, 38, 0.30) 0%, rgba(153, 27, 27, 0.10) 55%, transparent 75%);
-      animation: driftAmber 18s ease-in-out infinite alternate;
-    }
-
-    .orb-teal {
-      width: 56vw;
-      height: 56vw;
-      max-width: 760px;
-      max-height: 760px;
-      bottom: -20%;
-      right: -12%;
-      background: radial-gradient(circle, rgba(190, 18, 60, 0.26) 0%, rgba(127, 29, 29, 0.09) 55%, transparent 75%);
-      animation: driftTeal 22s ease-in-out infinite alternate;
-    }
-
-    .orb-center {
-      width: 40vw;
-      height: 40vw;
-      max-width: 520px;
-      max-height: 520px;
-      top: 32%;
+    .ambient-orb-1 {
+      width: 44vw;
+      height: 44vw;
+      max-width: 540px;
+      max-height: 540px;
+      top: -12%;
       left: 50%;
       transform: translateX(-50%);
-      background: radial-gradient(circle, rgba(239, 68, 68, 0.11) 0%, rgba(159, 18, 57, 0.07) 50%, transparent 75%);
+      background: radial-gradient(circle, rgba(220, 38, 38, 0.28), transparent 72%);
     }
 
-    @keyframes driftAmber {
-      0% { transform: translate(0, 0) scale(1); }
-      100% { transform: translate(4%, 6%) scale(1.08); }
+    .ambient-orb-2 {
+      width: 34vw;
+      height: 34vw;
+      max-width: 420px;
+      max-height: 420px;
+      bottom: -8%;
+      left: -6%;
+      background: radial-gradient(circle, rgba(185, 28, 28, 0.22), transparent 72%);
+      animation-delay: -7s;
     }
 
-    @keyframes driftTeal {
-      0% { transform: translate(0, 0) scale(1); }
-      100% { transform: translate(-5%, -4%) scale(1.06); }
+    @keyframes drift {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(16px, 12px, 0) scale(1.05); }
     }
 
-    /* Glass Surfaces */
     .glass-surface {
       background: var(--glass-bg);
-      backdrop-filter: blur(26px) saturate(140%);
-      -webkit-backdrop-filter: blur(26px) saturate(140%);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
       border: 1px solid var(--glass-border);
-      box-shadow:
-        0 20px 50px rgba(0, 0, 0, 0.45),
-        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
 
-    .glass-popover {
-      background: rgba(15, 17, 22, 0.88);
-      backdrop-filter: blur(32px) saturate(150%);
-      -webkit-backdrop-filter: blur(32px) saturate(150%);
-      border: 1px solid rgba(255, 255, 255, 0.13);
-      box-shadow:
-        0 24px 64px rgba(0, 0, 0, 0.65),
-        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    .glass-navbar {
+      background: rgba(28, 12, 16, 0.72);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
 
-    .glass-pill {
-      background: rgba(255, 255, 255, 0.045);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    .glass-search {
+      background: rgba(22, 10, 13, 0.74);
+      backdrop-filter: blur(26px);
+      -webkit-backdrop-filter: blur(26px);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: 0 16px 46px rgba(0, 0, 0, 0.52), 0 0 36px rgba(220, 38, 38, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      transition: border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
     }
 
-    .glass-pill:hover {
-      background: rgba(255, 255, 255, 0.09);
-      border-color: rgba(248, 113, 113, 0.42);
-      transform: translateY(-1px);
+    .glass-search:focus-within {
+      border-color: rgba(239, 68, 68, 0.5);
+      background: rgba(28, 12, 16, 0.86);
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.62), 0 0 48px rgba(220, 38, 38, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.09);
     }
 
-    .glass-pill.active {
-      background: linear-gradient(135deg, rgba(220, 38, 38, 0.26), rgba(159, 18, 57, 0.2));
-      border-color: rgba(248, 113, 113, 0.5);
-      color: #fff;
-      box-shadow: 0 0 24px rgba(220, 38, 38, 0.2);
-    }
-
-    .search-shell {
-      transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
-    }
-
-    .search-shell:focus-within {
-      border-color: rgba(248, 113, 113, 0.48);
-      background: rgba(255, 255, 255, 0.065);
-      box-shadow:
-        0 24px 60px rgba(0, 0, 0, 0.55),
-        0 0 36px rgba(220, 38, 38, 0.16),
-        inset 0 1px 0 rgba(255, 255, 255, 0.12);
-    }
-
-    .btn-amber-glass {
-      background: linear-gradient(135deg, rgba(239, 68, 68, 0.28), rgba(185, 28, 28, 0.24));
-      border: 1px solid rgba(248, 113, 113, 0.5);
-      color: #fee2e2;
+    .tab-pill {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: rgba(248, 244, 245, 0.72);
       transition: all 0.2s ease;
     }
 
-    .btn-amber-glass:hover {
-      background: linear-gradient(135deg, rgba(239, 68, 68, 0.42), rgba(185, 28, 28, 0.36));
-      border-color: rgba(252, 165, 165, 0.72);
+    .tab-pill:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(239, 68, 68, 0.32);
       color: #ffffff;
-      box-shadow: 0 0 26px rgba(220, 38, 38, 0.28);
     }
 
-    .media-card {
-      background: rgba(255, 255, 255, 0.04);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
+    .tab-pill.active {
+      background: linear-gradient(135deg, rgba(185, 28, 28, 0.42), rgba(127, 29, 29, 0.32));
+      border-color: rgba(239, 68, 68, 0.52);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(220, 38, 38, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .crimson-pill-btn {
+      background: linear-gradient(135deg, rgba(153, 27, 27, 0.5), rgba(90, 16, 22, 0.6));
+      border: 1px solid rgba(239, 68, 68, 0.42);
+      color: #fff;
+      transition: all 0.2s ease;
+    }
+
+    .crimson-pill-btn:hover {
+      background: linear-gradient(135deg, rgba(185, 28, 28, 0.65), rgba(127, 29, 29, 0.7));
+      border-color: rgba(248, 113, 113, 0.6);
+      box-shadow: 0 0 22px rgba(220, 38, 38, 0.25);
+    }
+
+    /* Watchlist Poster Card */
+    .watchlist-card {
+      border-radius: 16px;
+      overflow: hidden;
+      background: rgba(24, 11, 14, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .watchlist-card:hover {
+      border-color: rgba(239, 68, 68, 0.36);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65), 0 0 26px rgba(220, 38, 38, 0.14);
+    }
+
+    .poster-stage {
+      position: relative;
+      aspect-ratio: 2 / 3;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 30%, #240a0e 0%, #0d0507 100%);
+    }
+
+    .poster-stage-draggable {
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .poster-stage-draggable.dragging {
+      cursor: grabbing;
+    }
+
+    /* High-Quality / Sharpened Poster Rendering */
+    .poster-img-base {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      image-rendering: -webkit-optimize-contrast;
+      backface-visibility: hidden;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    /* Crisp HD Sharpen + Theme-Matched Cinema Clarity */
+    .poster-hd-themed {
+      filter: url(#hd-sharpen) contrast(1.08) saturate(0.92) brightness(0.94);
+    }
+
+    /* Crisp HD Sharpen (Original Colors) */
+    .poster-hd-natural {
+      filter: url(#hd-sharpen) contrast(1.05) saturate(1.03);
+    }
+
+    /* Theme-Matched without Sharpen */
+    .poster-soft-themed {
+      filter: contrast(1.05) saturate(0.9) brightness(0.92);
+    }
+
+    /* Original Natural */
+    .poster-soft-natural {
+      filter: none;
+    }
+
+    .poster-theme-veil {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(9, 5, 6, 0.08) 0%, rgba(9, 5, 6, 0) 35%, rgba(9, 5, 6, 0) 76%, rgba(14, 6, 8, 0.42) 100%);
+      box-shadow: inset 0 0 22px rgba(9, 5, 6, 0.34);
+    }
+
+    .filter-chip {
+      background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.09);
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.28s ease;
+      color: rgba(255, 255, 255, 0.72);
+      transition: all 0.18s ease;
     }
 
-    .media-card:hover {
-      transform: translateY(-4px);
-      border-color: rgba(248, 113, 113, 0.4);
-      box-shadow: 0 22px 44px rgba(0, 0, 0, 0.58), 0 0 28px rgba(220, 38, 38, 0.15);
+    .filter-chip:hover {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #ffffff;
     }
 
-    /* Subtle custom scrollbar */
+    .wordmark {
+      letter-spacing: -0.05em;
+      text-shadow: 0 0 36px rgba(220, 38, 38, 0.28);
+    }
+
+    input[type="range"].crimson-range {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+    }
+
+    input[type="range"].crimson-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: #ef4444;
+      border: 2px solid #fff;
+      cursor: pointer;
+    }
+
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -195,358 +278,544 @@
       background: transparent;
     }
     ::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.15);
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(255, 255, 255, 0.28);
-    }
-
-    .fade-in {
-      animation: fadeIn 0.24s ease-out forwards;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
+      background: rgba(239, 68, 68, 0.28);
+      border-radius: 999px;
     }
   </style>
 </head>
-<body class="min-h-screen text-zinc-100 selection:bg-red-500/25 selection:text-red-100">
-  <!-- Ambient Cinema Glow Backdrop -->
-  <div class="ambient-canvas" aria-hidden="true">
-    <div class="orb orb-amber"></div>
-    <div class="orb orb-teal"></div>
-    <div class="orb orb-center"></div>
+<body class="min-h-screen text-white selection:bg-red-500/30 selection:text-white">
+  <!-- Inline SVG HD Unsharp-Mask Sharpening Filter -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+    <defs>
+      <filter id="hd-sharpen" color-interpolation-filters="sRGB">
+        <feConvolveMatrix
+          order="3"
+          preserveAlpha="true"
+          kernelMatrix="0 -0.32 0  -0.32 2.28 -0.32  0 -0.32 0"
+        />
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Ambient Crimson Cinema Backdrop -->
+  <div class="ambient-backdrop" aria-hidden="true">
+    <div class="ambient-orb ambient-orb-1"></div>
+    <div class="ambient-orb ambient-orb-2"></div>
   </div>
 
-  <!-- Main App Shell -->
-  <div id="app" class="relative z-10 min-h-screen flex flex-col">
+  <!-- HOME VIEW (Centered wordmark + search bar + tabs) -->
+  <main id="homeView" class="relative z-10 min-h-screen flex flex-col items-center justify-center px-4 sm:px-6 pb-16">
+    <div class="w-full max-w-2xl flex flex-col items-center">
+      <!-- Bold lowercase wordmark (no red dot) -->
+      <h1 class="wordmark text-5xl sm:text-6xl font-black text-white/95 mb-7 select-none">twenty4</h1>
 
-    <!-- Minimal Top Bar (Shown on Tab Views) -->
-    <header id="tabHeader" class="hidden sticky top-0 z-30 px-4 sm:px-8 pt-4 pb-2">
-      <div class="max-w-5xl mx-auto glass-surface rounded-full px-3 py-2 flex items-center justify-between gap-2">
-        <button id="goHomeBtn" type="button" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium text-zinc-200 hover:bg-white/10 transition shrink-0" title="Back to Home">
-          <i data-lucide="arrow-left" class="w-4 h-4 text-red-400/90"></i>
-          <span class="hidden sm:inline">Home</span>
-        </button>
+      <!-- Centered Google-Style Search Bar -->
+      <div class="w-full relative">
+        <div class="glass-search rounded-full flex items-center gap-2 pl-5 pr-2.5 py-2.5">
+          <i data-lucide="search" class="w-5 h-5 text-red-400/80 shrink-0"></i>
+          <input
+            id="searchInput"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Search movies, shows, anime, documentaries, books, or paste a link..."
+            class="w-full bg-transparent text-sm sm:text-base text-white placeholder-white/40 focus:outline-none min-w-0"
+          />
+          <button
+            id="clearSearchBtn"
+            type="button"
+            title="Clear"
+            class="hidden p-1.5 rounded-full text-white/45 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+          >
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+          <button
+            id="googleFallbackBtn"
+            type="button"
+            title="Search on Google"
+            class="p-2 rounded-full text-white/55 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+          >
+            <i data-lucide="globe" class="w-4 h-4"></i>
+          </button>
 
-        <nav id="topTabStrip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-1" aria-label="Watchlist tabs">
-          <!-- Dynamically populated -->
-        </nav>
-
-        <button id="topNewTabBtn" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium text-red-200/90 hover:bg-white/10 transition shrink-0" title="Create new tab">
-          <i data-lucide="plus" class="w-4 h-4"></i>
-          <span class="hidden sm:inline">New Tab</span>
-        </button>
-      </div>
-    </header>
-
-    <!-- HOME VIEW: Only centered Google-style Search Engine + Tab Navigation -->
-    <main id="homeView" class="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-12">
-      <div class="w-full max-w-2xl flex flex-col items-center">
-
-        <!-- Wordmark -->
-        <div class="mb-8 select-none">
-          <h1 class="text-3xl sm:text-4xl font-black tracking-[0.06em] text-zinc-100 text-center">twenty4</h1>
-        </div>
-
-        <!-- Centered Search Engine + Add To Button -->
-        <div class="relative w-full">
-          <div class="search-shell glass-surface rounded-full p-2 pl-4 sm:pl-5 flex items-center gap-2 sm:gap-3">
-            <!-- Google 'G' / Search Indicator -->
-            <button id="googleLaunchBtn" type="button" class="shrink-0 w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/10 transition" title="Search on Google">
-              <svg viewBox="0 0 24 24" class="w-5 h-5" aria-hidden="true">
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.86-3c-.98.66-2.23 1.06-3.42 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-              </svg>
+          <!-- + Add to Button with Tab Chooser Popover -->
+          <div class="relative shrink-0">
+            <button
+              id="quickAddBtn"
+              type="button"
+              class="flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white shadow-lg shadow-red-950/50 transition-all cursor-pointer"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Add to</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-80"></i>
             </button>
 
-            <input
-              id="searchInput"
-              type="text"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="Search Google or paste a share.google link..."
-              class="w-full bg-transparent border-none outline-none text-sm sm:text-base text-zinc-100 placeholder:text-zinc-400/80 py-2"
-            />
-
-            <button id="clearSearchBtn" type="button" class="hidden shrink-0 p-1.5 rounded-full text-zinc-400 hover:text-zinc-100 hover:bg-white/10 transition" aria-label="Clear search">
-              <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
-
-            <!-- Primary + Add To Button -->
-            <div class="relative shrink-0">
-              <button id="primaryAddBtn" type="button" class="btn-amber-glass rounded-full px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-medium flex items-center gap-1.5 whitespace-nowrap">
-                <i data-lucide="plus" class="w-4 h-4"></i>
-                <span>Add to</span>
-              </button>
+            <!-- Dropdown menu to pick a particular tab -->
+            <div
+              id="addToTabMenu"
+              class="hidden absolute right-0 mt-2.5 w-48 glass-surface rounded-2xl p-1.5 z-50"
+            >
+              <p class="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/40">Add to tab</p>
+              <div id="addToTabList" class="space-y-0.5"></div>
             </div>
           </div>
-
-          <!-- Instant Search Results / Link Preview Dropdown -->
-          <div id="searchDropdown" class="hidden absolute left-0 right-0 mt-3 glass-popover rounded-3xl p-2.5 z-40 max-h-[60vh] overflow-y-auto fade-in">
-            <!-- Dynamically populated -->
-          </div>
         </div>
 
-        <!-- Tabs Navigation Pills -->
-        <div class="mt-9 w-full flex flex-wrap items-center justify-center gap-2.5" id="homeTabPills">
-          <!-- Dynamically populated -->
-        </div>
+        <!-- Live Search Suggestions Dropdown (with posters beside every title) -->
+        <div
+          id="suggestionsBox"
+          class="hidden absolute left-0 right-0 mt-2.5 glass-surface rounded-2xl overflow-hidden z-40 max-h-[60vh] overflow-y-auto"
+        ></div>
       </div>
-    </main>
 
-    <!-- TAB COLLECTION VIEW -->
-    <section id="tabView" class="hidden flex-1 w-full max-w-5xl mx-auto px-4 sm:px-8 pt-6 pb-16 fade-in">
-      <div class="flex items-center justify-between gap-4 mb-7">
+      <!-- Home Tab Navigation Pills -->
+      <nav id="homeTabsBar" aria-label="Watchlist tabs" class="w-full flex flex-wrap items-center justify-center gap-2 mt-6"></nav>
+    </div>
+  </main>
+
+  <!-- TAB VIEW (Floating top pill navbar + heading + grid) -->
+  <div id="tabView" class="hidden relative z-10 min-h-screen flex flex-col items-center px-4 sm:px-6 pt-5 pb-16">
+    <!-- Top Floating Pill Navbar -->
+    <header class="w-full max-w-4xl glass-navbar rounded-full px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
+      <button
+        id="navHomeBtn"
+        type="button"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium text-white/75 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+      >
+        <i data-lucide="arrow-left" class="w-3.5 h-3.5 text-red-400"></i>
+        <span>Home</span>
+      </button>
+
+      <nav id="topTabsBar" aria-label="Switch tab" class="flex items-center gap-1.5 overflow-x-auto py-0.5"></nav>
+
+      <button
+        id="navNewTabBtn"
+        type="button"
+        class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium text-white/70 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+      >
+        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">New Tab</span>
+      </button>
+    </header>
+
+    <!-- Tab Header & Grid -->
+    <section class="w-full max-w-4xl mt-7">
+      <div class="flex items-center justify-between gap-4 mb-6">
         <div class="flex items-center gap-3 min-w-0">
-          <h2 id="activeTabTitle" class="text-2xl sm:text-3xl font-medium tracking-tight text-white truncate">Movies</h2>
-          <span id="activeTabCount" class="text-xs px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-zinc-400">0</span>
+          <h2 id="activeTabHeading" class="text-2xl sm:text-3xl font-semibold tracking-tight text-white/95 truncate"></h2>
+          <span id="activeTabCount" class="text-xs font-medium w-6 h-6 rounded-full bg-white/10 border border-white/10 text-white/65 inline-flex items-center justify-center shrink-0"></span>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
-          <button id="deleteCustomTabBtn" type="button" class="hidden px-3 py-1.5 rounded-full text-xs text-rose-300/80 hover:text-rose-200 hover:bg-rose-500/15 border border-transparent hover:border-rose-400/25 transition items-center gap-1.5">
-            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-            <span>Delete Tab</span>
-          </button>
-          <button id="tabQuickAddBtn" type="button" class="btn-amber-glass rounded-full px-4 py-1.5 text-xs sm:text-sm font-medium flex items-center gap-1.5">
-            <i data-lucide="plus" class="w-4 h-4"></i>
-            <span>Add</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Items Grid -->
-      <div id="tabItemsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 sm:gap-5">
-        <!-- Dynamically populated -->
-      </div>
-
-      <!-- Minimal Empty State -->
-      <div id="tabEmptyState" class="hidden glass-surface rounded-3xl py-16 px-6 text-center max-w-md mx-auto mt-8">
-        <p id="emptyStateText" class="text-sm text-zinc-400 mb-5">Nothing saved in Movies yet.</p>
-        <button id="emptyGoSearchBtn" type="button" class="btn-amber-glass rounded-full px-5 py-2 text-sm font-medium inline-flex items-center gap-2">
-          <i data-lucide="search" class="w-4 h-4"></i>
-          <span>Search &amp; Add</span>
+        <button
+          id="tabAddBtn"
+          type="button"
+          class="crimson-pill-btn inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium shrink-0 cursor-pointer"
+        >
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>Add</span>
         </button>
+      </div>
+
+      <!-- Poster Grid -->
+      <div id="itemsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-5"></div>
+
+      <!-- Empty State -->
+      <div id="emptyTabState" class="hidden glass-surface rounded-3xl py-16 px-6 text-center max-w-md mx-auto mt-6">
+        <div class="w-11 h-11 rounded-2xl bg-red-500/15 border border-red-500/25 flex items-center justify-center mx-auto mb-3.5 text-red-400">
+          <i data-lucide="film" class="w-5 h-5"></i>
+        </div>
+        <p class="text-sm font-medium text-white/80">Nothing saved here yet</p>
+        <p class="text-xs text-white/45 mt-1.5">Click <span class="text-white/75 font-medium">+ Add</span> above to grab an HD poster from Google Images.</p>
       </div>
     </section>
   </div>
 
-  <!-- Choose Tab Modal (For "+ Add to" flow) -->
-  <div id="addToModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
-    <div class="glass-popover rounded-3xl w-full max-w-sm p-5 sm:p-6 fade-in">
+  <!-- Add Item Modal: Direct Google Images Link (Exact Item Name) + Paste URL + Interactive Crop/Adjust + HD Sharpen -->
+  <div id="addModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+    <div class="glass-surface w-full max-w-2xl rounded-3xl p-5 sm:p-6 relative max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between mb-4">
-        <h3 class="text-base font-medium text-white">Add to tab</h3>
-        <button id="closeAddToModal" type="button" class="p-1.5 rounded-full text-zinc-400 hover:text-white hover:bg-white/10 transition" aria-label="Close">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <!-- Editable Title Preview -->
-      <div class="mb-4">
-        <label for="pendingTitleInput" class="block text-xs text-zinc-400 mb-1.5">Title</label>
-        <input
-          id="pendingTitleInput"
-          type="text"
-          placeholder="Enter title..."
-          class="w-full rounded-2xl bg-white/[0.05] border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-red-500/50 transition"
-        />
-        <p id="pendingUrlHint" class="hidden text-[11px] text-red-400/75 mt-1.5 truncate"></p>
-      </div>
-
-      <!-- Tab Options -->
-      <div id="modalTabChoices" class="flex flex-col gap-1.5 max-h-56 overflow-y-auto pr-1">
-        <!-- Dynamically populated -->
-      </div>
-
-      <button id="modalCreateTabBtn" type="button" class="mt-3 w-full py-2.5 rounded-2xl border border-dashed border-white/15 text-xs font-medium text-zinc-300 hover:text-white hover:border-red-500/45 hover:bg-white/[0.04] transition flex items-center justify-center gap-1.5">
-        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-        <span>Create new tab</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- Create New Tab Modal -->
-  <div id="newTabModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
-    <div class="glass-popover rounded-3xl w-full max-w-sm p-5 sm:p-6 fade-in">
-      <div class="flex items-center justify-between mb-4">
-        <h3 class="text-base font-medium text-white">New tab</h3>
-        <button id="closeNewTabModal" type="button" class="p-1.5 rounded-full text-zinc-400 hover:text-white hover:bg-white/10 transition" aria-label="Close">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <form id="newTabForm" class="space-y-4">
         <div>
-          <input
-            id="newTabNameInput"
-            type="text"
-            maxlength="28"
-            placeholder="e.g. Anime, Sci-Fi, Podcasts..."
-            class="w-full rounded-2xl bg-white/[0.05] border border-white/10 px-4 py-3 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-red-500/50 transition"
-          />
-          <p id="newTabError" class="hidden text-xs text-rose-400 mt-1.5"></p>
+          <h3 class="text-base font-bold text-white tracking-tight">Add High-Quality Poster</h3>
+          <p id="modalSubtitle" class="text-xs text-white/45 mt-0.5">Open Google Images, copy the poster link, then crop &amp; adjust</p>
+        </div>
+        <button id="closeAddModalBtn" type="button" class="p-1.5 rounded-full text-white/50 hover:text-white hover:bg-white/10 transition-colors">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-[1fr_205px] gap-5 items-start">
+        <!-- Left Column: Title, Tab, Google Images Link, Paste Poster URL -->
+        <div class="space-y-4">
+          <!-- Title -->
+          <div>
+            <label for="modalTitleInput" class="block text-xs font-medium text-white/55 mb-1.5">Title</label>
+            <input
+              id="modalTitleInput"
+              type="text"
+              placeholder="Enter movie, show, anime, documentary, or book title..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-sm text-white placeholder-white/35 focus:outline-none focus:border-red-500/60"
+            />
+          </div>
+
+          <!-- Tab Selector -->
+          <div>
+            <span class="block text-xs font-medium text-white/55 mb-1.5">Tab</span>
+            <div id="modalTabPills" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Step 1: Direct Google Images Search (Exact Item Name by default) -->
+          <div class="rounded-2xl bg-black/30 border border-white/10 p-3.5 space-y-2.5">
+            <span class="text-xs font-semibold text-white/80 flex items-center gap-1.5">
+              <span class="w-4 h-4 rounded-full bg-red-600/80 text-[10px] font-bold inline-flex items-center justify-center">1</span>
+              <span>Open Google Images</span>
+            </span>
+
+            <div class="flex gap-2">
+              <input
+                id="posterQueryInput"
+                type="text"
+                placeholder="Item name to search on Google Images..."
+                class="w-full px-3 py-2 rounded-xl bg-black/45 border border-white/10 text-xs text-white placeholder-white/35 focus:outline-none focus:border-red-500/60"
+              />
+              <button
+                id="openMinimalGoogleBtn"
+                type="button"
+                class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-xs font-semibold text-white transition-all shrink-0 flex items-center gap-1.5 cursor-pointer"
+              >
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                <span>Google Images</span>
+              </button>
+            </div>
+
+            <!-- Optional Quick Style Links -->
+            <div id="googleQueryChips" class="flex flex-wrap gap-1.5">
+              <button type="button" data-suffix="" class="filter-chip px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer flex items-center gap-1">
+                <span>Exact name</span>
+                <i data-lucide="arrow-up-right" class="w-3 h-3 opacity-60"></i>
+              </button>
+              <button type="button" data-suffix="minimal poster" class="filter-chip px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer flex items-center gap-1">
+                <span>+ minimal poster</span>
+                <i data-lucide="arrow-up-right" class="w-3 h-3 opacity-60"></i>
+              </button>
+              <button type="button" data-suffix="dark aesthetic" class="filter-chip px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer flex items-center gap-1">
+                <span>+ dark aesthetic</span>
+                <i data-lucide="arrow-up-right" class="w-3 h-3 opacity-60"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Step 2: Paste Poster Image Link or Upload -->
+          <div class="rounded-2xl bg-black/30 border border-white/10 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-white/80 flex items-center gap-1.5">
+                <span class="w-4 h-4 rounded-full bg-red-600/80 text-[10px] font-bold inline-flex items-center justify-center">2</span>
+                <span>Paste poster image link</span>
+              </span>
+              <label
+                for="uploadPosterInput"
+                class="text-[11px] font-medium text-red-300 hover:text-red-200 transition-colors flex items-center gap-1 cursor-pointer"
+              >
+                <i data-lucide="upload" class="w-3 h-3"></i>
+                <span>Or upload file</span>
+              </label>
+              <input id="uploadPosterInput" type="file" accept="image/*" class="hidden" />
+            </div>
+
+            <div class="flex gap-2">
+              <input
+                id="customPosterUrlInput"
+                type="url"
+                placeholder="Copy image address from Google Images & paste here..."
+                class="w-full px-3 py-2.5 rounded-xl bg-black/45 border border-white/10 text-xs text-white placeholder-white/35 focus:outline-none focus:border-red-500/60"
+              />
+              <button
+                id="pasteClipboardBtn"
+                type="button"
+                title="Paste link from clipboard"
+                class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-white/80 hover:text-white transition-colors shrink-0 flex items-center gap-1 cursor-pointer"
+              >
+                <i data-lucide="clipboard-paste" class="w-3.5 h-3.5 text-red-400"></i>
+                <span>Paste</span>
+              </button>
+            </div>
+
+            <!-- Quality & Theme Toggles -->
+            <div class="flex flex-wrap items-center gap-4 pt-1">
+              <label class="inline-flex items-center gap-1.5 text-[11px] text-white/75 cursor-pointer select-none">
+                <input id="hdSharpenToggle" type="checkbox" checked class="accent-red-600 rounded" />
+                <span>HD Sharpen</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-[11px] text-white/75 cursor-pointer select-none">
+                <input id="themeMatchToggle" type="checkbox" checked class="accent-red-600 rounded" />
+                <span>Match site theme</span>
+              </label>
+            </div>
+
+            <p id="posterQualityHint" class="hidden text-[11px] text-amber-300/90 leading-snug"></p>
+          </div>
         </div>
 
-        <div class="flex items-center justify-end gap-2">
-          <button id="cancelNewTabBtn" type="button" class="px-4 py-2 rounded-full text-xs font-medium text-zinc-400 hover:text-white hover:bg-white/10 transition">Cancel</button>
-          <button type="submit" class="btn-amber-glass px-5 py-2 rounded-full text-xs font-medium">Create</button>
-        </div>
-      </form>
-    </div>
-  </div>
+        <!-- Right Column: Live HD Preview + Interactive Crop & Adjust Controls -->
+        <div class="flex flex-col items-center">
+          <div class="w-full flex items-center justify-between mb-2">
+            <span class="text-[11px] font-medium text-white/55">Preview &amp; Crop</span>
+            <button
+              id="clearPosterBtn"
+              type="button"
+              class="hidden text-[11px] text-white/45 hover:text-red-300 transition-colors cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
 
-  <!-- Delete Custom Tab Confirmation Modal -->
-  <div id="deleteTabModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
-    <div class="glass-popover rounded-3xl w-full max-w-xs p-5 sm:p-6 fade-in">
-      <h3 class="text-base font-medium text-white mb-2">Delete tab?</h3>
-      <p id="deleteTabDesc" class="text-xs text-zinc-400 mb-5">This will remove the tab and its saved items.</p>
-      <div class="flex items-center justify-end gap-2">
-        <button id="cancelDeleteTabBtn" type="button" class="px-4 py-2 rounded-full text-xs font-medium text-zinc-400 hover:text-white hover:bg-white/10 transition">Cancel</button>
-        <button id="confirmDeleteTabBtn" type="button" class="px-4 py-2 rounded-full text-xs font-medium bg-rose-500/20 border border-rose-400/40 text-rose-200 hover:bg-rose-500/35 transition">Delete</button>
+          <div class="w-full max-w-[205px] watchlist-card">
+            <div id="previewStage" class="poster-stage">
+              <img id="previewImg" src="" alt="Poster preview" class="hidden poster-img-base poster-hd-themed" />
+              <div id="previewVeil" class="hidden poster-theme-veil"></div>
+              <div id="previewPlaceholder" class="w-full h-full flex flex-col items-center justify-center p-4 text-center gap-2">
+                <i data-lucide="image-plus" class="w-7 h-7 text-red-400/50"></i>
+                <span class="text-[11px] text-white/40 leading-snug">Paste a Google Images link to preview &amp; crop in HD</span>
+              </div>
+              <span
+                id="previewResBadge"
+                class="hidden absolute bottom-2 left-2 right-2 text-center text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/70 border border-white/15 text-white/90 backdrop-blur-sm truncate pointer-events-none"
+              ></span>
+            </div>
+            <div class="px-3 py-2.5 bg-[#15080b]/90 border-t border-white/5">
+              <p id="previewTitle" class="text-xs font-medium text-white/85 truncate">Untitled</p>
+            </div>
+          </div>
+
+          <!-- Crop / Adjust Controls (shown when poster is loaded) -->
+          <div id="cropControls" class="hidden w-full max-w-[205px] mt-3 rounded-2xl bg-black/35 border border-white/10 p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-medium text-white/70 flex items-center gap-1">
+                <i data-lucide="crop" class="w-3 h-3 text-red-400"></i>
+                <span>Crop &amp; Adjust</span>
+              </span>
+              <button
+                id="resetCropBtn"
+                type="button"
+                class="text-[10px] font-medium text-red-300 hover:text-red-200 transition-colors cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px] text-white/50">
+                <span>Zoom</span>
+                <span id="cropZoomVal">100%</span>
+              </div>
+              <input id="cropZoomSlider" type="range" min="100" max="250" value="100" class="w-full crimson-range" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px] text-white/50">
+                <span>Left / Right</span>
+                <span id="cropXVal">50%</span>
+              </div>
+              <input id="cropXSlider" type="range" min="0" max="100" value="50" class="w-full crimson-range" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px] text-white/50">
+                <span>Up / Down</span>
+                <span id="cropYVal">50%</span>
+              </div>
+              <input id="cropYSlider" type="range" min="0" max="100" value="50" class="w-full crimson-range" />
+            </div>
+
+            <p class="text-[10px] text-white/40 text-center">Tip: Drag poster directly to adjust</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Save Actions -->
+      <div class="pt-5 mt-4 border-t border-white/5 flex justify-end gap-2">
+        <button
+          id="cancelAddBtn"
+          type="button"
+          class="px-4 py-2.5 rounded-xl text-xs font-medium text-white/60 hover:text-white hover:bg-white/5 transition-colors"
+        >
+          Cancel
+        </button>
+        <button
+          id="confirmAddBtn"
+          type="button"
+          class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white shadow-lg shadow-red-950/50 transition-all cursor-pointer"
+        >
+          Save to Watchlist
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- Icon-only button that opens Gemini directly -->
-  <a
-    id="alterSiteBtn"
-    href="https://gemini.google.com/app"
-    target="_blank"
-    rel="noopener noreferrer"
-    class="glass-pill fixed bottom-5 right-5 z-40 w-10 h-10 rounded-full flex items-center justify-center text-zinc-300 hover:text-red-200 border-white/15 hover:border-red-400/45 shadow-lg"
-    aria-label="Open Gemini to edit website"
-    title="Edit website in Gemini"
-  >
-    <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-  </a>
+  <!-- New Tab Modal -->
+  <div id="newTabModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+    <div class="glass-surface w-full max-w-sm rounded-3xl p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-white tracking-tight">New tab</h3>
+        <button id="closeNewTabModalBtn" type="button" class="p-1.5 rounded-full text-white/50 hover:text-white hover:bg-white/10 transition-colors">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <input
+        id="newTabNameInput"
+        type="text"
+        maxlength="28"
+        placeholder="e.g. Anime, Sci-Fi, Classics..."
+        class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 text-sm text-white placeholder-white/35 focus:outline-none focus:border-red-500/60 mb-4"
+      />
+      <div class="flex justify-end gap-2">
+        <button id="cancelNewTabBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-medium text-white/60 hover:text-white hover:bg-white/5 transition-colors">
+          Cancel
+        </button>
+        <button id="confirmNewTabBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white transition-all cursor-pointer">
+          Create Tab
+        </button>
+      </div>
+    </div>
+  </div>
 
-  <!-- Subtle Floating Toast -->
-  <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 translate-y-2 transition-all duration-300">
-    <div class="glass-popover rounded-full px-4 py-2 text-xs sm:text-sm text-zinc-100 flex items-center gap-2 border-red-500/30">
-      <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-      <span id="toastMessage">Added</span>
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-200">
+    <div class="glass-surface px-4 py-2.5 rounded-full text-xs font-medium text-white/95 border border-red-500/35 shadow-xl">
+      <span id="toastText"></span>
     </div>
   </div>
 
   <script>
     (function () {
       const STORAGE_KEY = 'cineglow_watchlist_v1';
-
       const DEFAULT_TABS = [
-        { id: 'movies', name: 'Movies', isDefault: true },
-        { id: 'shows', name: 'Shows', isDefault: true },
-        { id: 'documentaries', name: 'Documentaries', isDefault: true },
-        { id: 'books', name: 'Books', isDefault: true }
+        { id: 'movies', name: 'Movies', builtin: true },
+        { id: 'shows', name: 'Shows', builtin: true },
+        { id: 'documentaries', name: 'Documentaries', builtin: true },
+        { id: 'books', name: 'Books', builtin: true }
       ];
 
-      // App State
-      let state = {
-        view: 'home', // 'home' | 'tab'
-        activeTabId: null,
-        tabs: [...DEFAULT_TABS],
-        items: [], // { id, tabId, title, url, image, createdAt }
-        searchQuery: '',
-        searchResults: [],
-        isSearching: false,
-        searchError: false,
-        pendingItem: null, // item awaiting tab selection
-        reopenAddAfterNewTab: false
+      let state = loadState();
+      let activeTabId = null; // null = Home view
+      let searchDebounce = null;
+      let latestSearchToken = 0;
+
+      let draftItem = {
+        title: '',
+        year: '',
+        tabId: 'movies',
+        poster: '',
+        rawPosterUrl: '',
+        hdSharpen: true,
+        themeMatch: true,
+        crop: { x: 50, y: 50, zoom: 1 }
       };
 
-      // DOM References
-      const tabHeader = document.getElementById('tabHeader');
-      const topTabStrip = document.getElementById('topTabStrip');
-      const goHomeBtn = document.getElementById('goHomeBtn');
-      const topNewTabBtn = document.getElementById('topNewTabBtn');
+      // Drag state for interactive crop
+      let dragState = null;
 
+      // DOM refs
       const homeView = document.getElementById('homeView');
       const tabView = document.getElementById('tabView');
-
       const searchInput = document.getElementById('searchInput');
       const clearSearchBtn = document.getElementById('clearSearchBtn');
-      const googleLaunchBtn = document.getElementById('googleLaunchBtn');
-      const primaryAddBtn = document.getElementById('primaryAddBtn');
-      const searchDropdown = document.getElementById('searchDropdown');
-      const homeTabPills = document.getElementById('homeTabPills');
+      const googleFallbackBtn = document.getElementById('googleFallbackBtn');
+      const quickAddBtn = document.getElementById('quickAddBtn');
+      const addToTabMenu = document.getElementById('addToTabMenu');
+      const addToTabList = document.getElementById('addToTabList');
+      const suggestionsBox = document.getElementById('suggestionsBox');
+      const homeTabsBar = document.getElementById('homeTabsBar');
 
-      const activeTabTitle = document.getElementById('activeTabTitle');
+      const navHomeBtn = document.getElementById('navHomeBtn');
+      const topTabsBar = document.getElementById('topTabsBar');
+      const navNewTabBtn = document.getElementById('navNewTabBtn');
+      const activeTabHeading = document.getElementById('activeTabHeading');
       const activeTabCount = document.getElementById('activeTabCount');
-      const deleteCustomTabBtn = document.getElementById('deleteCustomTabBtn');
-      const tabQuickAddBtn = document.getElementById('tabQuickAddBtn');
-      const tabItemsGrid = document.getElementById('tabItemsGrid');
-      const tabEmptyState = document.getElementById('tabEmptyState');
-      const emptyStateText = document.getElementById('emptyStateText');
-      const emptyGoSearchBtn = document.getElementById('emptyGoSearchBtn');
+      const tabAddBtn = document.getElementById('tabAddBtn');
+      const itemsGrid = document.getElementById('itemsGrid');
+      const emptyTabState = document.getElementById('emptyTabState');
 
-      const addToModal = document.getElementById('addToModal');
-      const closeAddToModal = document.getElementById('closeAddToModal');
-      const pendingTitleInput = document.getElementById('pendingTitleInput');
-      const pendingUrlHint = document.getElementById('pendingUrlHint');
-      const modalTabChoices = document.getElementById('modalTabChoices');
-      const modalCreateTabBtn = document.getElementById('modalCreateTabBtn');
+      // Add Modal refs
+      const addModal = document.getElementById('addModal');
+      const modalSubtitle = document.getElementById('modalSubtitle');
+      const closeAddModalBtn = document.getElementById('closeAddModalBtn');
+      const cancelAddBtn = document.getElementById('cancelAddBtn');
+      const confirmAddBtn = document.getElementById('confirmAddBtn');
+      const modalTitleInput = document.getElementById('modalTitleInput');
+      const modalTabPills = document.getElementById('modalTabPills');
+      const posterQueryInput = document.getElementById('posterQueryInput');
+      const openMinimalGoogleBtn = document.getElementById('openMinimalGoogleBtn');
+      const googleQueryChips = document.getElementById('googleQueryChips');
+      const customPosterUrlInput = document.getElementById('customPosterUrlInput');
+      const pasteClipboardBtn = document.getElementById('pasteClipboardBtn');
+      const uploadPosterInput = document.getElementById('uploadPosterInput');
+      const hdSharpenToggle = document.getElementById('hdSharpenToggle');
+      const themeMatchToggle = document.getElementById('themeMatchToggle');
+      const posterQualityHint = document.getElementById('posterQualityHint');
 
+      // Live Preview & Crop refs
+      const previewStage = document.getElementById('previewStage');
+      const previewImg = document.getElementById('previewImg');
+      const previewVeil = document.getElementById('previewVeil');
+      const previewPlaceholder = document.getElementById('previewPlaceholder');
+      const previewResBadge = document.getElementById('previewResBadge');
+      const previewTitle = document.getElementById('previewTitle');
+      const clearPosterBtn = document.getElementById('clearPosterBtn');
+      const cropControls = document.getElementById('cropControls');
+      const cropZoomSlider = document.getElementById('cropZoomSlider');
+      const cropXSlider = document.getElementById('cropXSlider');
+      const cropYSlider = document.getElementById('cropYSlider');
+      const cropZoomVal = document.getElementById('cropZoomVal');
+      const cropXVal = document.getElementById('cropXVal');
+      const cropYVal = document.getElementById('cropYVal');
+      const resetCropBtn = document.getElementById('resetCropBtn');
+
+      // New Tab Modal refs
       const newTabModal = document.getElementById('newTabModal');
-      const closeNewTabModal = document.getElementById('closeNewTabModal');
+      const closeNewTabModalBtn = document.getElementById('closeNewTabModalBtn');
       const cancelNewTabBtn = document.getElementById('cancelNewTabBtn');
-      const newTabForm = document.getElementById('newTabForm');
+      const confirmNewTabBtn = document.getElementById('confirmNewTabBtn');
       const newTabNameInput = document.getElementById('newTabNameInput');
-      const newTabError = document.getElementById('newTabError');
 
-      const deleteTabModal = document.getElementById('deleteTabModal');
-      const deleteTabDesc = document.getElementById('deleteTabDesc');
-      const cancelDeleteTabBtn = document.getElementById('cancelDeleteTabBtn');
-      const confirmDeleteTabBtn = document.getElementById('confirmDeleteTabBtn');
-
+      // Toast refs
       const toastEl = document.getElementById('toast');
-      const toastMessage = document.getElementById('toastMessage');
-
-      let searchTimer = null;
+      const toastText = document.getElementById('toastText');
       let toastTimer = null;
-      let searchAbortController = null;
 
-      // Persistence Helpers
       function loadState() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return;
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed.tabs) && parsed.tabs.length > 0) {
-            state.tabs = parsed.tabs;
-          }
-          if (Array.isArray(parsed.items)) {
-            state.items = parsed.items;
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.tabs) && Array.isArray(parsed.items)) {
+              return parsed;
+            }
           }
         } catch (err) {
-          // Ignore storage errors in restricted environments
+          // Ignore storage read errors
         }
+        return {
+          tabs: DEFAULT_TABS.map(t => ({ ...t })),
+          items: []
+        };
       }
 
       function saveState() {
         try {
-          localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify({
-              tabs: state.tabs,
-              items: state.items
-            })
-          );
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (err) {
-          // Ignore storage errors
+          showToast('Storage full — paste an image link instead of a huge file');
         }
       }
 
-      function showToast(msg) {
-        toastMessage.textContent = msg;
-        toastEl.classList.remove('opacity-0', 'translate-y-2');
+      function showToast(message) {
+        toastText.textContent = message;
+        toastEl.classList.remove('opacity-0', 'translate-y-3');
         toastEl.classList.add('opacity-100', 'translate-y-0');
-        if (toastTimer) clearTimeout(toastTimer);
+        clearTimeout(toastTimer);
         toastTimer = setTimeout(() => {
+          toastEl.classList.add('opacity-0', 'translate-y-3');
           toastEl.classList.remove('opacity-100', 'translate-y-0');
-          toastEl.classList.add('opacity-0', 'translate-y-2');
         }, 2300);
       }
 
@@ -559,789 +828,1168 @@
           .replace(/'/g, '&#39;');
       }
 
-      function isLikelyUrl(str) {
-        const trimmed = (str || '').trim();
-        return /^https?:\/\/\S+/i.test(trimmed) || /^(share\.google|imdb\.com|www\.)\S+/i.test(trimmed);
+      function findTabId(preferredId) {
+        if (state.tabs.some(t => t.id === preferredId)) return preferredId;
+        return state.tabs[0] ? state.tabs[0].id : 'movies';
       }
 
-      function normalizeUrl(str) {
-        const trimmed = (str || '').trim();
-        if (/^https?:\/\//i.test(trimmed)) return trimmed;
-        return 'https://' + trimmed;
+      function getTabName(tabId) {
+        const t = state.tabs.find(x => x.id === tabId);
+        return t ? t.name : 'Watchlist';
       }
 
-      function inferTitleFromUrl(rawUrl) {
+      function getPosterImageClass(hdSharpen, themeMatch) {
+        const sharpen = hdSharpen !== false;
+        const theme = themeMatch !== false;
+        if (sharpen && theme) return 'poster-img-base poster-hd-themed';
+        if (sharpen && !theme) return 'poster-img-base poster-hd-natural';
+        if (!sharpen && theme) return 'poster-img-base poster-soft-themed';
+        return 'poster-img-base poster-soft-natural';
+      }
+
+      function getCropStyleString(crop) {
+        const c = crop || { x: 50, y: 50, zoom: 1 };
+        const x = Math.max(0, Math.min(100, Number(c.x ?? 50)));
+        const y = Math.max(0, Math.min(100, Number(c.y ?? 50)));
+        const zoom = Math.max(1, Math.min(2.5, Number(c.zoom ?? 1)));
+        return `object-position: ${x}% ${y}%; transform-origin: ${x}% ${y}%; transform: scale(${zoom});`;
+      }
+
+      function applyCropToImg(imgEl, crop) {
+        const c = crop || { x: 50, y: 50, zoom: 1 };
+        const x = Math.max(0, Math.min(100, Number(c.x ?? 50)));
+        const y = Math.max(0, Math.min(100, Number(c.y ?? 50)));
+        const zoom = Math.max(1, Math.min(2.5, Number(c.zoom ?? 1)));
+        imgEl.style.objectPosition = `${x}% ${y}%`;
+        imgEl.style.transformOrigin = `${x}% ${y}%`;
+        imgEl.style.transform = `scale(${zoom})`;
+      }
+
+      // Automatically upgrade common thumbnail URLs to full-resolution HD equivalents
+      function upgradeToHighResUrl(rawUrl) {
+        const url = (rawUrl || '').trim();
+        if (!url || url.startsWith('data:')) return url;
+
         try {
-          const u = new URL(normalizeUrl(rawUrl));
-          const host = u.hostname.replace(/^www\./, '');
-          if (host === 'share.google') {
-            return 'Google Shared Link';
+          if (url.includes('google.com/imgres') && url.includes('imgurl=')) {
+            const parsed = new URL(url);
+            const direct = parsed.searchParams.get('imgurl');
+            if (direct) return upgradeToHighResUrl(direct);
           }
-          const segments = u.pathname.split('/').filter(Boolean);
-          if (segments.length > 0) {
-            const last = decodeURIComponent(segments[segments.length - 1])
-              .replace(/[-_]+/g, ' ')
-              .replace(/\.\w+$/, '')
-              .trim();
-            if (last && last.length > 2 && !/^[a-z0-9]{8,}$/i.test(last)) {
-              return last.replace(/\b\w/g, (c) => c.toUpperCase());
-            }
+          if (url.includes('image.tmdb.org/t/p/')) {
+            return url.replace(/\/t\/p\/w\d+\//i, '/t/p/original/');
           }
-          return host;
-        } catch (e) {
-          return rawUrl.trim();
+          if (url.includes('i.pinimg.com/')) {
+            return url.replace(/\/(236x|474x|564x|736x)\//i, '/originals/');
+          }
+          if (url.includes('m.media-amazon.com/images/') || url.includes('images-na.ssl-images-amazon.com/')) {
+            return url.replace(/\._V1_[^.]+\./i, '._V1_FMjpg_UX1200_.');
+          }
+          if (url.includes('mzstatic.com/image/thumb/')) {
+            return url.replace(/\/\d+x\d+bb\./i, '/1200x1800bb.');
+          }
+          if (url.includes('upload.wikimedia.org/wikipedia/commons/thumb/')) {
+            return url.replace(/\/\d+px-/i, '/1200px-');
+          }
+        } catch {
+          // Return original URL if parsing fails
         }
+        return url;
       }
 
-      function openGoogleSearch(query) {
-        const q = (query || '').trim();
-        const url = q
-          ? 'https://www.google.com/search?q=' + encodeURIComponent(q)
-          : 'https://www.google.com';
+      function openGoogleImagesHD(queryText) {
+        const q = (queryText || '').trim();
+        if (!q) {
+          showToast('Enter a title first');
+          return;
+        }
+        // Opens Google Images directly for the exact query with Large/HD size filter
+        const url = `https://www.google.com/search?tbm=isch&tbs=isz:l&q=${encodeURIComponent(q)}`;
         window.open(url, '_blank', 'noopener,noreferrer');
       }
 
-      // Live Public Search (Movies, Shows, Documentaries, Books)
-      async function runLiveSearch(query) {
-        const trimmed = query.trim();
-        if (!trimmed) {
-          state.searchResults = [];
-          state.isSearching = false;
-          state.searchError = false;
-          renderSearchDropdown();
-          return;
-        }
-
-        if (isLikelyUrl(trimmed)) {
-          state.searchResults = [];
-          state.isSearching = false;
-          state.searchError = false;
-          renderSearchDropdown();
-          return;
-        }
-
-        if (searchAbortController) {
-          searchAbortController.abort();
-        }
-        searchAbortController = new AbortController();
-        const signal = searchAbortController.signal;
-
-        state.isSearching = true;
-        state.searchError = false;
-        renderSearchDropdown();
-
-        try {
-          const encoded = encodeURIComponent(trimmed);
-          const [moviesRes, showsRes, booksRes] = await Promise.allSettled([
-            fetch(`https://itunes.apple.com/search?term=${encoded}&media=movie&limit=4`, { signal }).then((r) => r.ok ? r.json() : null),
-            fetch(`https://api.tvmaze.com/search/shows?q=${encoded}`, { signal }).then((r) => r.ok ? r.json() : null),
-            fetch(`https://openlibrary.org/search.json?q=${encoded}&limit=3`, { signal }).then((r) => r.ok ? r.json() : null)
-          ]);
-
-          if (signal.aborted) return;
-
-          const combined = [];
-
-          if (moviesRes.status === 'fulfilled' && moviesRes.value && Array.isArray(moviesRes.value.results)) {
-            moviesRes.value.results.forEach((m) => {
-              if (!m.trackName) return;
-              const img = m.artworkUrl100 ? m.artworkUrl100.replace('100x100bb', '600x600bb') : '';
-              combined.push({
-                id: 'mov_' + (m.trackId || Math.random()),
-                title: m.trackName,
-                hint: 'Movie',
-                image: img,
-                url: m.trackViewUrl || ('https://www.google.com/search?q=' + encodeURIComponent(m.trackName))
-              });
-            });
-          }
-
-          if (showsRes.status === 'fulfilled' && Array.isArray(showsRes.value)) {
-            showsRes.value.slice(0, 4).forEach((entry) => {
-              const s = entry.show;
-              if (!s || !s.name) return;
-              const img = (s.image && (s.image.medium || s.image.original)) ? (s.image.medium || s.image.original).replace(/^http:/, 'https:') : '';
-              combined.push({
-                id: 'show_' + (s.id || Math.random()),
-                title: s.name,
-                hint: s.type === 'Documentary' ? 'Documentary' : 'Show',
-                image: img,
-                url: s.url || ('https://www.google.com/search?q=' + encodeURIComponent(s.name))
-              });
-            });
-          }
-
-          if (booksRes.status === 'fulfilled' && booksRes.value && Array.isArray(booksRes.value.docs)) {
-            booksRes.value.docs.slice(0, 3).forEach((b) => {
-              if (!b.title) return;
-              const img = b.cover_i ? `https://covers.openlibrary.org/b/id/${b.cover_i}-M.jpg` : '';
-              combined.push({
-                id: 'book_' + (b.key || Math.random()),
-                title: b.title,
-                hint: 'Book',
-                image: img,
-                url: b.key ? ('https://openlibrary.org' + b.key) : ('https://www.google.com/search?q=' + encodeURIComponent(b.title))
-              });
-            });
-          }
-
-          // Deduplicate by lowercase title
-          const seen = new Set();
-          state.searchResults = combined.filter((item) => {
-            const key = item.title.toLowerCase();
-            if (seen.has(key)) return false;
-            seen.add(key);
-            return true;
-          }).slice(0, 7);
-
-          state.isSearching = false;
-          renderSearchDropdown();
-        } catch (err) {
-          if (err && err.name === 'AbortError') return;
-          state.isSearching = false;
-          state.searchError = true;
-          state.searchResults = [];
-          renderSearchDropdown();
-        }
-      }
-
-      // Render Functions
-      function renderIcons() {
+      function refreshIcons() {
         if (window.lucide && typeof window.lucide.createIcons === 'function') {
           window.lucide.createIcons();
         }
       }
 
-      function getTabCount(tabId) {
-        return state.items.filter((i) => i.tabId === tabId).length;
+      // ---------------- Render Tabs & Views ----------------
+      function buildTabPill(tab, isActive, showCount) {
+        const count = state.items.filter(item => item.tabId === tab.id).length;
+        const pill = document.createElement('div');
+        pill.className = `tab-pill inline-flex items-center rounded-full text-xs sm:text-sm font-medium cursor-pointer select-none shrink-0 ${isActive ? 'active' : ''}`;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pl-3.5 py-1.5 flex items-center gap-1.5 focus:outline-none ' + (tab.builtin ? 'pr-3.5' : 'pr-1.5');
+        btn.innerHTML = `<span>${escapeHtml(tab.name)}</span>${showCount && count > 0 ? `<span class="text-[11px] opacity-55">${count}</span>` : ''}`;
+        btn.addEventListener('click', () => {
+          activeTabId = tab.id;
+          hideSuggestions();
+          closeAddToTabMenu();
+          renderView();
+        });
+        pill.appendChild(btn);
+
+        if (!tab.builtin) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.title = `Delete ${tab.name}`;
+          delBtn.className = 'pr-2.5 py-1.5 text-white/40 hover:text-red-300 transition-colors focus:outline-none';
+          delBtn.innerHTML = '<i data-lucide="x" class="w-3 h-3"></i>';
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            deleteCustomTab(tab.id);
+          });
+          pill.appendChild(delBtn);
+        }
+
+        return pill;
       }
 
-      function renderHomeTabs() {
-        const pillsHtml = state.tabs
-          .map((tab) => {
-            const count = getTabCount(tab.id);
-            const countBadge = count > 0
-              ? `<span class="ml-1.5 text-[11px] text-red-200/75">${count}</span>`
-              : '';
-            return `
-              <button
-                type="button"
-                data-open-tab="${escapeHtml(tab.id)}"
-                class="glass-pill rounded-full px-5 py-2.5 text-sm font-normal text-zinc-200 flex items-center"
-              >
-                <span>${escapeHtml(tab.name)}</span>${countBadge}
-              </button>
-            `;
-          })
-          .join('');
+      function renderTabs() {
+        homeTabsBar.innerHTML = '';
+        state.tabs.forEach(tab => {
+          homeTabsBar.appendChild(buildTabPill(tab, false, true));
+        });
+        const homeNewTabBtn = document.createElement('button');
+        homeNewTabBtn.type = 'button';
+        homeNewTabBtn.className = 'tab-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium text-red-300/85 hover:text-white border-dashed border-red-400/30';
+        homeNewTabBtn.innerHTML = '<i data-lucide="plus" class="w-3.5 h-3.5"></i><span>New Tab</span>';
+        homeNewTabBtn.addEventListener('click', openNewTabModal);
+        homeTabsBar.appendChild(homeNewTabBtn);
 
-        const newTabHtml = `
-          <button
-            type="button"
-            id="homeNewTabBtn"
-            class="glass-pill rounded-full px-4 py-2.5 text-sm text-red-200/85 hover:text-red-100 flex items-center gap-1.5 border-dashed border-white/15"
-            title="Create new tab"
-          >
-            <i data-lucide="plus" class="w-4 h-4"></i>
-            <span>New Tab</span>
-          </button>
-        `;
+        topTabsBar.innerHTML = '';
+        state.tabs.forEach(tab => {
+          topTabsBar.appendChild(buildTabPill(tab, activeTabId === tab.id, false));
+        });
 
-        homeTabPills.innerHTML = pillsHtml + newTabHtml;
-        renderIcons();
+        renderAddToTabMenu();
       }
 
-      function renderTopTabStrip() {
-        topTabStrip.innerHTML = state.tabs
-          .map((tab) => {
-            const isActive = tab.id === state.activeTabId;
-            return `
-              <button
-                type="button"
-                data-open-tab="${escapeHtml(tab.id)}"
-                class="glass-pill rounded-full px-3.5 py-1.5 text-xs sm:text-sm whitespace-nowrap ${isActive ? 'active' : 'text-zinc-300'}"
-              >
-                ${escapeHtml(tab.name)}
-              </button>
-            `;
-          })
-          .join('');
+      function renderAddToTabMenu() {
+        addToTabList.innerHTML = '';
+        state.tabs.forEach(tab => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-white/85 hover:text-white hover:bg-red-500/20 flex items-center justify-between transition-colors cursor-pointer';
+          btn.innerHTML = `<span>${escapeHtml(tab.name)}</span><i data-lucide="chevron-right" class="w-3.5 h-3.5 text-white/35"></i>`;
+          btn.addEventListener('click', () => {
+            closeAddToTabMenu();
+            hideSuggestions();
+            const val = searchInput.value.trim();
+            openAddModal({
+              title: isUrlInput(val) ? extractTitleGuessFromUrl(val) : val,
+              year: '',
+              tabId: tab.id
+            });
+          });
+          addToTabList.appendChild(btn);
+        });
       }
 
-      function renderSearchDropdown() {
-        const q = state.searchQuery.trim();
-        if (!q) {
-          searchDropdown.classList.add('hidden');
-          searchDropdown.innerHTML = '';
+      function closeAddToTabMenu() {
+        addToTabMenu.classList.add('hidden');
+      }
+
+      function deleteCustomTab(tabId) {
+        const tab = state.tabs.find(t => t.id === tabId);
+        if (!tab || tab.builtin) return;
+        state.tabs = state.tabs.filter(t => t.id !== tabId);
+        state.items = state.items.filter(item => item.tabId !== tabId);
+        if (activeTabId === tabId) activeTabId = null;
+        saveState();
+        renderView();
+        showToast(`Removed "${tab.name}" tab`);
+      }
+
+      function renderView() {
+        renderTabs();
+
+        if (!activeTabId) {
+          homeView.classList.remove('hidden');
+          tabView.classList.add('hidden');
+          refreshIcons();
           return;
         }
 
-        searchDropdown.classList.remove('hidden');
-
-        // Link detected mode
-        if (isLikelyUrl(q)) {
-          const fullUrl = normalizeUrl(q);
-          const inferred = inferTitleFromUrl(fullUrl);
-          searchDropdown.innerHTML = `
-            <div class="p-2 flex items-center justify-between gap-3 rounded-2xl hover:bg-white/[0.05] transition">
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-xl bg-red-500/15 border border-red-400/25 flex items-center justify-center shrink-0 text-red-200">
-                  <i data-lucide="link-2" class="w-4 h-4"></i>
-                </div>
-                <div class="min-w-0">
-                  <div class="text-sm font-medium text-white truncate">${escapeHtml(inferred)}</div>
-                  <div class="text-xs text-zinc-400 truncate">${escapeHtml(fullUrl)}</div>
-                </div>
-              </div>
-              <button
-                type="button"
-                data-pick-link="true"
-                class="btn-amber-glass rounded-full px-4 py-1.5 text-xs font-medium shrink-0"
-              >
-                + Add to
-              </button>
-            </div>
-          `;
-          renderIcons();
+        const currentTab = state.tabs.find(t => t.id === activeTabId);
+        if (!currentTab) {
+          activeTabId = null;
+          renderView();
           return;
         }
 
-        let content = '';
+        homeView.classList.add('hidden');
+        tabView.classList.remove('hidden');
 
-        if (state.isSearching) {
-          content += `
-            <div class="px-3 py-4 text-xs text-zinc-400 flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-red-500/80 animate-pulse"></span>
-              <span>Searching...</span>
-            </div>
-          `;
-        } else if (state.searchResults.length > 0) {
-          content += state.searchResults
-            .map((res, idx) => {
-              const thumb = res.image
-                ? `<img src="${escapeHtml(res.image)}" alt="" class="w-9 h-12 rounded-lg object-cover bg-white/5 shrink-0" loading="lazy" />`
-                : `<div class="w-9 h-12 rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center shrink-0 text-zinc-400 text-xs">${escapeHtml(res.title.charAt(0).toUpperCase())}</div>`;
-              return `
-                <div class="flex items-center justify-between gap-3 px-2.5 py-2 rounded-2xl hover:bg-white/[0.06] transition">
-                  <div class="flex items-center gap-3 min-w-0">
-                    ${thumb}
-                    <div class="min-w-0">
-                      <div class="text-sm text-zinc-100 truncate">${escapeHtml(res.title)}</div>
-                      <div class="text-[11px] text-zinc-400">${escapeHtml(res.hint)}</div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    data-add-result-idx="${idx}"
-                    class="glass-pill rounded-full px-3.5 py-1.5 text-xs text-red-200 hover:text-white shrink-0 flex items-center gap-1"
-                  >
-                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                    <span>Add to</span>
-                  </button>
-                </div>
-              `;
-            })
-            .join('');
-        } else if (state.searchError) {
-          content += `
-            <div class="px-3 py-2.5 text-xs text-zinc-400">
-              Live suggestions unavailable — you can still add "${escapeHtml(q)}" directly or open Google Search below.
-            </div>
-          `;
-        }
-
-        // Always provide direct "Add custom query" + "Search on Google" footer row
-        content += `
-          <div class="mt-1.5 pt-2 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2 px-2">
-            <button
-              type="button"
-              data-open-google="true"
-              class="text-xs text-zinc-300 hover:text-red-200 transition flex items-center gap-1.5 py-1"
-            >
-              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-              <span>Search "${escapeHtml(q)}" on Google</span>
-            </button>
-            <button
-              type="button"
-              data-add-raw-query="true"
-              class="text-xs text-red-200/90 hover:text-red-100 transition py-1"
-            >
-              + Add "${escapeHtml(q)}"
-            </button>
-          </div>
-        `;
-
-        searchDropdown.innerHTML = content;
-        renderIcons();
-      }
-
-      function renderTabView() {
-        const tab = state.tabs.find((t) => t.id === state.activeTabId);
-        if (!tab) {
-          goHome();
-          return;
-        }
-
-        const tabItems = state.items.filter((i) => i.tabId === tab.id);
-        activeTabTitle.textContent = tab.name;
+        const tabItems = state.items.filter(i => i.tabId === activeTabId);
+        activeTabHeading.textContent = currentTab.name;
         activeTabCount.textContent = String(tabItems.length);
 
-        if (tab.isDefault) {
-          deleteCustomTabBtn.classList.add('hidden');
-          deleteCustomTabBtn.classList.remove('flex');
-        } else {
-          deleteCustomTabBtn.classList.remove('hidden');
-          deleteCustomTabBtn.classList.add('flex');
-        }
-
-        renderTopTabStrip();
-
+        itemsGrid.innerHTML = '';
         if (tabItems.length === 0) {
-          tabItemsGrid.innerHTML = '';
-          tabItemsGrid.classList.add('hidden');
-          tabEmptyState.classList.remove('hidden');
-          emptyStateText.textContent = `Nothing saved in ${tab.name} yet.`;
-          renderIcons();
-          return;
-        }
+          emptyTabState.classList.remove('hidden');
+        } else {
+          emptyTabState.classList.add('hidden');
+          tabItems.forEach(item => {
+            const card = document.createElement('article');
+            // Static / non-clickable card; only the × button removes the item
+            card.className = 'watchlist-card group select-none';
 
-        tabEmptyState.classList.add('hidden');
-        tabItemsGrid.classList.remove('hidden');
+            const useThemeMatch = item.themeMatch !== false;
+            const useSharpen = item.hdSharpen !== false;
+            const imgClass = getPosterImageClass(useSharpen, useThemeMatch);
+            const hasPoster = Boolean(item.poster && item.poster.trim());
+            const cropStyle = getCropStyleString(item.crop);
 
-        tabItemsGrid.innerHTML = tabItems
-          .map((item) => {
-            // Item click opens chooser modal instead of redirecting directly
-            const visual = item.image
-              ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" />`
-              : `
-                <div class="w-full h-full bg-gradient-to-br from-red-600/15 via-zinc-900/80 to-rose-800/15 flex flex-col items-center justify-center p-4 text-center">
-                  <i data-lucide="link-2" class="w-6 h-6 text-red-200/70 mb-2"></i>
-                  <span class="text-xs text-zinc-400 break-all line-clamp-2">${escapeHtml(item.url ? item.url.replace(/^https?:\/\//, '') : item.title)}</span>
-                </div>
-              `;
-
-            return `
-              <article class="media-card group relative rounded-2xl overflow-hidden flex flex-col">
-                <div class="block aspect-[2/3] w-full overflow-hidden bg-white/[0.03] relative">
-                  ${visual}
-                  <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent opacity-80"></div>
-                </div>
-
+            card.innerHTML = `
+              <div class="poster-stage">
+                ${hasPoster ? `
+                  <img
+                    src="${escapeHtml(item.poster)}"
+                    alt="${escapeHtml(item.title)}"
+                    loading="lazy"
+                    decoding="async"
+                    style="${cropStyle}"
+                    class="${imgClass}"
+                  />
+                  ${useThemeMatch ? '<div class="poster-theme-veil"></div>' : ''}
+                ` : `
+                  <div class="w-full h-full flex items-center justify-center p-5 text-center">
+                    <span class="text-sm font-semibold text-white/45 leading-snug">${escapeHtml(item.title)}</span>
+                  </div>
+                `}
                 <button
                   type="button"
-                  data-remove-item="${escapeHtml(item.id)}"
-                  class="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-zinc-300 hover:text-white hover:bg-red-600/70 hover:border-red-300/40 flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition z-10"
-                  title="Remove"
                   aria-label="Remove ${escapeHtml(item.title)}"
+                  title="Remove"
+                  class="remove-item-btn absolute top-2.5 right-2.5 z-10 w-7 h-7 rounded-full bg-black/55 hover:bg-red-600/90 border border-white/15 text-white/80 hover:text-white flex items-center justify-center transition-all cursor-pointer"
                 >
                   <i data-lucide="x" class="w-3.5 h-3.5"></i>
                 </button>
-
-                <div class="p-3 flex items-center gap-2">
-                  <span class="text-xs sm:text-sm font-medium text-zinc-100 truncate">
-                    ${escapeHtml(item.title)}
-                  </span>
-                </div>
-              </article>
+              </div>
+              <div class="px-3.5 py-3 bg-[#15080b]/90 border-t border-white/5">
+                <h3 class="text-sm font-medium text-white/90 truncate">${escapeHtml(item.title)}</h3>
+              </div>
             `;
-          })
-          .join('');
 
-        renderIcons();
-      }
+            const imgEl = card.querySelector('img');
+            if (imgEl) {
+              imgEl.addEventListener('error', () => {
+                if (item.rawPosterUrl && imgEl.src !== item.rawPosterUrl) {
+                  imgEl.src = item.rawPosterUrl;
+                  return;
+                }
+                const stage = card.querySelector('.poster-stage');
+                if (stage) {
+                  imgEl.remove();
+                  const fallback = document.createElement('div');
+                  fallback.className = 'w-full h-full flex items-center justify-center p-5 text-center';
+                  fallback.innerHTML = `<span class="text-sm font-semibold text-white/45 leading-snug">${escapeHtml(item.title)}</span>`;
+                  stage.prepend(fallback);
+                }
+              });
+            }
 
-      function renderApp() {
-        if (state.view === 'home') {
-          tabHeader.classList.add('hidden');
-          tabView.classList.add('hidden');
-          homeView.classList.remove('hidden');
-          renderHomeTabs();
-        } else {
-          homeView.classList.add('hidden');
-          tabHeader.classList.remove('hidden');
-          tabView.classList.remove('hidden');
-          renderTabView();
-        }
-        renderIcons();
-      }
+            const removeBtn = card.querySelector('.remove-item-btn');
+            removeBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              state.items = state.items.filter(x => x.id !== item.id);
+              saveState();
+              renderView();
+              showToast(`Removed "${item.title}"`);
+            });
 
-      // Navigation
-      function goHome(focusSearch = false) {
-        state.view = 'home';
-        state.activeTabId = null;
-        renderApp();
-        if (focusSearch) {
-          setTimeout(() => searchInput.focus(), 60);
-        }
-      }
-
-      function openTab(tabId) {
-        state.view = 'tab';
-        state.activeTabId = tabId;
-        searchDropdown.classList.add('hidden');
-        renderApp();
-      }
-
-      // Add To Modal
-      function openAddToModal(itemData) {
-        state.pendingItem = {
-          title: itemData.title || '',
-          url: itemData.url || '',
-          image: itemData.image || ''
-        };
-
-        pendingTitleInput.value = state.pendingItem.title;
-        if (state.pendingItem.url) {
-          pendingUrlHint.textContent = state.pendingItem.url;
-          pendingUrlHint.classList.remove('hidden');
-        } else {
-          pendingUrlHint.classList.add('hidden');
+            itemsGrid.appendChild(card);
+          });
         }
 
-        renderModalTabChoices();
-        addToModal.classList.remove('hidden');
-        setTimeout(() => pendingTitleInput.focus(), 40);
+        refreshIcons();
       }
 
-      function renderModalTabChoices() {
-        modalTabChoices.innerHTML = state.tabs
-          .map((tab) => {
-            const count = getTabCount(tab.id);
-            return `
-              <button
-                type="button"
-                data-save-to-tab="${escapeHtml(tab.id)}"
-                class="w-full px-4 py-3 rounded-2xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] hover:border-red-500/40 text-left flex items-center justify-between transition"
-              >
-                <span class="text-sm text-zinc-100">${escapeHtml(tab.name)}</span>
-                <span class="text-xs text-zinc-400">${count}</span>
-              </button>
-            `;
-          })
-          .join('');
+      // ---------------- Upgraded Multi-Source Live Search Engine ----------------
+      // Queries iTunes Movies + iTunes TV + TVMaze + Jikan Anime + Google Books + Open Library + Wikipedia
+      // and shows poster thumbnails beside every title!
+      function isUrlInput(val) {
+        return /^https?:\/\//i.test(val) || /^(share\.google|www\.|imdb\.com|themoviedb\.org|letterboxd\.com)/i.test(val);
       }
 
-      function closeAddModal() {
-        addToModal.classList.add('hidden');
-        state.pendingItem = null;
+      function extractTitleGuessFromUrl(rawUrl) {
+        try {
+          const normalized = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl;
+          const u = new URL(normalized);
+          if (u.hostname.includes('share.google')) return '';
+          const parts = u.pathname.split('/').filter(Boolean);
+          const slug = parts[parts.length - 1] || '';
+          const cleaned = decodeURIComponent(slug)
+            .replace(/[-_]+/g, ' ')
+            .replace(/\.[a-z0-9]+$/i, '')
+            .replace(/\b(tt\d+|\d{5,})\b/gi, '')
+            .trim();
+          return cleaned ? cleaned.replace(/\b\w/g, c => c.toUpperCase()) : '';
+        } catch {
+          return '';
+        }
       }
 
-      function savePendingItemToTab(tabId) {
-        if (!state.pendingItem) return;
-        const cleanTitle = pendingTitleInput.value.trim();
-        if (!cleanTitle) {
-          pendingTitleInput.focus();
+      function inferWikiCategory(desc) {
+        const d = (desc || '').toLowerCase();
+        if (d.includes('documentary')) return { category: 'Documentary', tabId: findTabId('documentaries') };
+        if (d.includes('book') || d.includes('novel') || d.includes('memoir') || d.includes('non-fiction')) {
+          return { category: 'Book', tabId: findTabId('books') };
+        }
+        if (d.includes('television') || d.includes('tv series') || d.includes('web series') || d.includes('miniseries') || d.includes('anime') || d.includes('sitcom')) {
+          return { category: 'Show', tabId: findTabId('shows') };
+        }
+        if (d.includes('film') || d.includes('movie')) {
+          return { category: 'Movie', tabId: findTabId('movies') };
+        }
+        return null;
+      }
+
+      function scoreMatch(title, query) {
+        const t = (title || '').toLowerCase().trim();
+        const q = (query || '').toLowerCase().trim();
+        if (!t || !q) return 0;
+        if (t === q) return 100;
+        if (t.startsWith(q)) return 85;
+        if (t.includes(q)) return 65;
+        const qWords = q.split(/\s+/).filter(Boolean);
+        const hits = qWords.filter(w => t.includes(w)).length;
+        return Math.round((hits / qWords.length) * 55);
+      }
+
+      async function runLiveSearch(query) {
+        const trimmed = query.trim();
+        if (!trimmed) {
+          hideSuggestions();
           return;
         }
 
-        const tab = state.tabs.find((t) => t.id === tabId);
-        if (!tab) return;
+        const token = ++latestSearchToken;
+
+        if (isUrlInput(trimmed)) {
+          const guessedTitle = extractTitleGuessFromUrl(trimmed);
+          suggestionsBox.innerHTML = `
+            <div class="p-3.5 space-y-2.5">
+              <div class="min-w-0">
+                <p class="text-xs font-semibold text-red-300 flex items-center gap-1.5">
+                  <i data-lucide="link-2" class="w-3.5 h-3.5"></i>
+                  <span>Link detected — pick a tab to enter title &amp; add HD poster</span>
+                </p>
+                <p class="text-xs text-white/55 truncate mt-0.5">${escapeHtml(trimmed)}</p>
+              </div>
+              <div id="linkTabPills" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          `;
+          const pillWrap = suggestionsBox.querySelector('#linkTabPills');
+          state.tabs.forEach(tab => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'tab-pill px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer';
+            b.textContent = `+ ${tab.name}`;
+            b.addEventListener('click', () => {
+              hideSuggestions();
+              openAddModal({
+                title: guessedTitle,
+                year: '',
+                tabId: tab.id
+              });
+            });
+            pillWrap.appendChild(b);
+          });
+          suggestionsBox.classList.remove('hidden');
+          refreshIcons();
+          return;
+        }
+
+        suggestionsBox.innerHTML = `
+          <div class="px-4 py-3.5 text-xs text-white/50 flex items-center gap-2">
+            <span class="inline-block w-3 h-3 rounded-full border-2 border-red-500/70 border-t-transparent animate-spin"></span>
+            <span>Searching movies, shows, anime, documentaries &amp; books...</span>
+          </div>
+        `;
+        suggestionsBox.classList.remove('hidden');
+
+        try {
+          const q = encodeURIComponent(trimmed);
+          const [itunesMovies, itunesTv, tvRes, animeRes, wikiRes, gBooksRes, openLibRes] = await Promise.allSettled([
+            fetch(`https://itunes.apple.com/search?term=${q}&media=movie&limit=6`).then(r => r.json()),
+            fetch(`https://itunes.apple.com/search?term=${q}&media=tvShow&limit=5`).then(r => r.json()),
+            fetch(`https://api.tvmaze.com/search/shows?q=${q}`).then(r => r.json()),
+            fetch(`https://api.jikan.moe/v4/anime?q=${q}&limit=4&sfw=true`).then(r => r.json()),
+            fetch(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(trimmed + ' film OR series OR documentary OR book')}&gsrlimit=6&prop=pageimages|description&pithumbsize=240&format=json&origin=*`).then(r => r.json()),
+            fetch(`https://www.googleapis.com/books/v1/volumes?q=${q}&maxResults=4`).then(r => r.json()),
+            fetch(`https://openlibrary.org/search.json?q=${q}&limit=4&fields=title,first_publish_year,cover_i`).then(r => r.json())
+          ]);
+
+          if (token !== latestSearchToken) return;
+
+          const rawResults = [];
+
+          // 1. iTunes Movies
+          if (itunesMovies.status === 'fulfilled' && Array.isArray(itunesMovies.value.results)) {
+            itunesMovies.value.results.forEach(m => {
+              if (!m.trackName) return;
+              const isDoc = (m.primaryGenreName || '').toLowerCase().includes('documentary');
+              const thumb = m.artworkUrl100 ? m.artworkUrl100.replace(/100x100bb/i, '240x360bb') : '';
+              rawResults.push({
+                title: m.trackName,
+                year: m.releaseDate ? String(m.releaseDate).slice(0, 4) : '',
+                category: isDoc ? 'Documentary' : 'Movie',
+                tabId: isDoc ? findTabId('documentaries') : findTabId('movies'),
+                thumb
+              });
+            });
+          }
+
+          // 2. iTunes TV Shows
+          if (itunesTv.status === 'fulfilled' && Array.isArray(itunesTv.value.results)) {
+            itunesTv.value.results.forEach(s => {
+              const name = (s.collectionName || s.artistName || '').replace(/,\s*Season\s*\d+.*$/i, '').trim();
+              if (!name) return;
+              const isDoc = (s.primaryGenreName || '').toLowerCase().includes('documentary');
+              const thumb = s.artworkUrl100 ? s.artworkUrl100.replace(/100x100bb/i, '240x360bb') : '';
+              rawResults.push({
+                title: name,
+                year: s.releaseDate ? String(s.releaseDate).slice(0, 4) : '',
+                category: isDoc ? 'Documentary' : 'Show',
+                tabId: isDoc ? findTabId('documentaries') : findTabId('shows'),
+                thumb
+              });
+            });
+          }
+
+          // 3. TVMaze Shows & Documentaries
+          if (tvRes.status === 'fulfilled' && Array.isArray(tvRes.value)) {
+            tvRes.value.slice(0, 5).forEach(entry => {
+              const s = entry.show;
+              if (!s || !s.name) return;
+              const isDoc = Array.isArray(s.genres) && s.genres.some(g => g.toLowerCase().includes('documentary'));
+              rawResults.push({
+                title: s.name,
+                year: s.premiered ? String(s.premiered).slice(0, 4) : '',
+                category: isDoc ? 'Documentary' : 'Show',
+                tabId: isDoc ? findTabId('documentaries') : findTabId('shows'),
+                thumb: (s.image && (s.image.medium || s.image.original)) || ''
+              });
+            });
+          }
+
+          // 4. Jikan Anime (Movies & Series)
+          if (animeRes.status === 'fulfilled' && Array.isArray(animeRes.value.data)) {
+            animeRes.value.data.forEach(a => {
+              const title = a.title_english || a.title;
+              if (!title) return;
+              const isMovie = (a.type || '').toLowerCase() === 'movie';
+              const thumb = a.images && a.images.jpg && (a.images.jpg.image_url || a.images.jpg.small_image_url) || '';
+              rawResults.push({
+                title,
+                year: a.year ? String(a.year) : '',
+                category: isMovie ? 'Anime Movie' : 'Anime',
+                tabId: isMovie ? findTabId('movies') : findTabId('shows'),
+                thumb
+              });
+            });
+          }
+
+          // 5. Wikipedia (catches Bollywood, indie, global documentaries, films, shows, books)
+          if (wikiRes.status === 'fulfilled' && wikiRes.value && wikiRes.value.query && wikiRes.value.query.pages) {
+            Object.values(wikiRes.value.query.pages).forEach(p => {
+              if (!p.title) return;
+              const inferred = inferWikiCategory(p.description || p.title);
+              if (!inferred) return;
+              const cleanTitle = p.title.replace(/\s*\((film|TV series|miniseries|book|novel|documentary|\d{4}\s+film)\)$/i, '').trim();
+              const yearMatch = (p.description || '').match(/\b(19\d{2}|20\d{2})\b/);
+              rawResults.push({
+                title: cleanTitle,
+                year: yearMatch ? yearMatch[1] : '',
+                category: inferred.category,
+                tabId: inferred.tabId,
+                thumb: (p.thumbnail && p.thumbnail.source) || ''
+              });
+            });
+          }
+
+          // 6. Google Books
+          if (gBooksRes.status === 'fulfilled' && Array.isArray(gBooksRes.value.items)) {
+            gBooksRes.value.items.forEach(item => {
+              const v = item.volumeInfo;
+              if (!v || !v.title) return;
+              const thumb = v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail) || '';
+              rawResults.push({
+                title: v.title,
+                year: v.publishedDate ? String(v.publishedDate).slice(0, 4) : '',
+                category: 'Book',
+                tabId: findTabId('books'),
+                thumb: thumb.replace(/^http:\/\//i, 'https://')
+              });
+            });
+          }
+
+          // 7. Open Library Books
+          if (openLibRes.status === 'fulfilled' && Array.isArray(openLibRes.value.docs)) {
+            openLibRes.value.docs.forEach(b => {
+              if (!b.title) return;
+              rawResults.push({
+                title: b.title,
+                year: b.first_publish_year ? String(b.first_publish_year) : '',
+                category: 'Book',
+                tabId: findTabId('books'),
+                thumb: b.cover_i ? `https://covers.openlibrary.org/b/id/${b.cover_i}-M.jpg` : ''
+              });
+            });
+          }
+
+          // Deduplicate by normalized title + tabId, preferring entries that have a poster thumbnail
+          const dedupMap = new Map();
+          rawResults.forEach(item => {
+            const key = `${item.title.toLowerCase().replace(/[^a-z0-9]+/g, '')}__${item.tabId}`;
+            const existing = dedupMap.get(key);
+            if (!existing || (!existing.thumb && item.thumb)) {
+              dedupMap.set(key, item);
+            }
+          });
+
+          const ranked = Array.from(dedupMap.values())
+            .map(item => ({
+              ...item,
+              _score: scoreMatch(item.title, trimmed) + (item.thumb ? 12 : 0)
+            }))
+            .sort((a, b) => b._score - a._score)
+            .slice(0, 10);
+
+          renderSuggestions(trimmed, ranked);
+        } catch {
+          if (token !== latestSearchToken) return;
+          renderSuggestions(trimmed, []);
+        }
+      }
+
+      function renderSuggestions(query, results) {
+        suggestionsBox.innerHTML = '';
+
+        if (results.length > 0) {
+          const list = document.createElement('div');
+          list.className = 'divide-y divide-white/5';
+
+          results.forEach(item => {
+            const row = document.createElement('div');
+            row.className = 'px-4 py-2.5 hover:bg-white/5 transition-colors';
+
+            const thumbHtml = item.thumb
+              ? `<img src="${escapeHtml(item.thumb)}" alt="" loading="lazy" class="w-full h-full object-cover" />`
+              : `<div class="w-full h-full flex items-center justify-center text-white/30"><i data-lucide="film" class="w-4 h-4"></i></div>`;
+
+            row.innerHTML = `
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-9 rounded-lg overflow-hidden bg-black/50 border border-white/10 shrink-0" style="height:52px;">
+                    ${thumbHtml}
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-sm font-medium text-white/95 truncate">${escapeHtml(item.title)}</p>
+                    <p class="text-[11px] text-white/45">${escapeHtml(item.category)}${item.year ? ' · ' + escapeHtml(item.year) : ''}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="toggle-row-tabs-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-red-600/85 hover:bg-red-500 text-white shrink-0 transition-colors cursor-pointer"
+                >
+                  + Add to
+                </button>
+              </div>
+              <div class="row-tab-picker hidden flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t border-white/5"></div>
+            `;
+
+            const img = row.querySelector('img');
+            if (img) {
+              img.addEventListener('error', () => {
+                img.parentElement.innerHTML = '<div class="w-full h-full flex items-center justify-center text-white/30"><i data-lucide="film" class="w-4 h-4"></i></div>';
+                refreshIcons();
+              });
+            }
+
+            const pickerEl = row.querySelector('.row-tab-picker');
+            state.tabs.forEach(tab => {
+              const tabBtn = document.createElement('button');
+              tabBtn.type = 'button';
+              const isSuggested = tab.id === item.tabId;
+              tabBtn.className = `tab-pill px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer ${isSuggested ? 'active' : ''}`;
+              tabBtn.textContent = tab.name;
+              tabBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                hideSuggestions();
+                openAddModal({
+                  title: item.title,
+                  year: item.year,
+                  tabId: tab.id
+                });
+              });
+              pickerEl.appendChild(tabBtn);
+            });
+
+            row.querySelector('.toggle-row-tabs-btn').addEventListener('click', (e) => {
+              e.stopPropagation();
+              suggestionsBox.querySelectorAll('.row-tab-picker').forEach(el => {
+                if (el !== pickerEl) el.classList.add('hidden');
+              });
+              pickerEl.classList.toggle('hidden');
+            });
+
+            list.appendChild(row);
+          });
+
+          suggestionsBox.appendChild(list);
+        }
+
+        const footer = document.createElement('div');
+        footer.className = 'flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-black/30 border-t border-white/5';
+        footer.innerHTML = `
+          <button type="button" id="manualAddQueryBtn" class="text-xs font-medium text-red-300 hover:text-red-200 transition-colors flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+            <span>Add "${escapeHtml(query)}" &amp; open Google Images</span>
+          </button>
+          <a
+            href="https://www.google.com/search?q=${encodeURIComponent(query)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-xs text-white/50 hover:text-white transition-colors flex items-center gap-1"
+          >
+            <span>Google Search</span>
+            <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+          </a>
+        `;
+        suggestionsBox.appendChild(footer);
+
+        footer.querySelector('#manualAddQueryBtn').addEventListener('click', () => {
+          hideSuggestions();
+          openAddModal({
+            title: query,
+            year: '',
+            tabId: activeTabId || 'movies'
+          });
+        });
+
+        suggestionsBox.classList.remove('hidden');
+        refreshIcons();
+      }
+
+      function hideSuggestions() {
+        suggestionsBox.classList.add('hidden');
+      }
+
+      // ---------------- Live HD Preview & Interactive Crop ----------------
+      function syncCropInputs() {
+        const { x, y, zoom } = draftItem.crop;
+        cropXSlider.value = Math.round(x);
+        cropYSlider.value = Math.round(y);
+        cropZoomSlider.value = Math.round(zoom * 100);
+        cropXVal.textContent = `${Math.round(x)}%`;
+        cropYVal.textContent = `${Math.round(y)}%`;
+        cropZoomVal.textContent = `${Math.round(zoom * 100)}%`;
+        applyCropToImg(previewImg, draftItem.crop);
+      }
+
+      function resetCrop() {
+        draftItem.crop = { x: 50, y: 50, zoom: 1 };
+        syncCropInputs();
+      }
+
+      function updatePreview() {
+        previewTitle.textContent = (modalTitleInput.value || '').trim() || 'Untitled';
+        const url = draftItem.poster;
+
+        if (!url) {
+          previewImg.classList.add('hidden');
+          previewVeil.classList.add('hidden');
+          previewResBadge.classList.add('hidden');
+          previewPlaceholder.classList.remove('hidden');
+          clearPosterBtn.classList.add('hidden');
+          cropControls.classList.add('hidden');
+          previewStage.classList.remove('poster-stage-draggable');
+          posterQualityHint.classList.add('hidden');
+          return;
+        }
+
+        previewImg.className = getPosterImageClass(draftItem.hdSharpen, draftItem.themeMatch);
+        applyCropToImg(previewImg, draftItem.crop);
+        previewVeil.classList.toggle('hidden', !draftItem.themeMatch);
+        previewPlaceholder.classList.add('hidden');
+        clearPosterBtn.classList.remove('hidden');
+        cropControls.classList.remove('hidden');
+        previewStage.classList.add('poster-stage-draggable');
+
+        if (previewImg.src !== url) {
+          previewResBadge.classList.add('hidden');
+          previewImg.src = url;
+        }
+
+        if (url.includes('encrypted-tbn0.gstatic.com') || url.includes('encrypted-tbn1.gstatic.com')) {
+          posterQualityHint.textContent = 'Tip: That looks like a small Google preview thumbnail. Click the image in Google Images first, then right-click the large image → "Copy image address" for true HD.';
+          posterQualityHint.classList.remove('hidden');
+        } else {
+          posterQualityHint.classList.add('hidden');
+        }
+      }
+
+      previewImg.addEventListener('load', () => {
+        const w = previewImg.naturalWidth || 0;
+        const h = previewImg.naturalHeight || 0;
+        if (w > 0 && h > 0) {
+          const isHd = w >= 600 || h >= 800;
+          const label = isHd ? `${w}×${h} · HD${draftItem.hdSharpen ? ' Sharp' : ''}` : `${w}×${h}`;
+          previewResBadge.textContent = label;
+          previewResBadge.classList.remove('hidden');
+          if (!isHd && !draftItem.poster.startsWith('data:') && posterQualityHint.classList.contains('hidden')) {
+            posterQualityHint.textContent = `Low resolution (${w}×${h}). For sharper quality, open the full-size image in Google Images before copying its link.`;
+            posterQualityHint.classList.remove('hidden');
+          }
+        }
+      });
+
+      previewImg.addEventListener('error', () => {
+        if (draftItem.rawPosterUrl && draftItem.poster !== draftItem.rawPosterUrl) {
+          draftItem.poster = draftItem.rawPosterUrl;
+          previewImg.src = draftItem.rawPosterUrl;
+          return;
+        }
+        previewResBadge.textContent = 'Could not load image link';
+        previewResBadge.classList.remove('hidden');
+      });
+
+      // Pointer drag-to-reposition directly on preview poster
+      previewStage.addEventListener('pointerdown', (e) => {
+        if (!draftItem.poster) return;
+        e.preventDefault();
+        previewStage.setPointerCapture(e.pointerId);
+        previewStage.classList.add('dragging');
+        dragState = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          originX: draftItem.crop.x,
+          originY: draftItem.crop.y
+        };
+      });
+
+      previewStage.addEventListener('pointermove', (e) => {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        const rect = previewStage.getBoundingClientRect();
+        const dx = e.clientX - dragState.startX;
+        const dy = e.clientY - dragState.startY;
+        const sensitivity = 100 / Math.max(80, rect.width);
+        // Dragging right shifts focal point left so image follows cursor naturally
+        draftItem.crop.x = Math.max(0, Math.min(100, dragState.originX - dx * sensitivity));
+        draftItem.crop.y = Math.max(0, Math.min(100, dragState.originY - dy * sensitivity));
+        syncCropInputs();
+      });
+
+      function endDrag(e) {
+        if (!dragState || (e && e.pointerId !== dragState.pointerId)) return;
+        previewStage.classList.remove('dragging');
+        dragState = null;
+      }
+
+      previewStage.addEventListener('pointerup', endDrag);
+      previewStage.addEventListener('pointercancel', endDrag);
+
+      cropZoomSlider.addEventListener('input', () => {
+        draftItem.crop.zoom = Number(cropZoomSlider.value) / 100;
+        syncCropInputs();
+      });
+
+      cropXSlider.addEventListener('input', () => {
+        draftItem.crop.x = Number(cropXSlider.value);
+        syncCropInputs();
+      });
+
+      cropYSlider.addEventListener('input', () => {
+        draftItem.crop.y = Number(cropYSlider.value);
+        syncCropInputs();
+      });
+
+      resetCropBtn.addEventListener('click', resetCrop);
+
+      // High-resolution local upload (up to 1000×1500, 0.94 quality)
+      function processHighResUpload(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = reject;
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = reject;
+            img.onload = () => {
+              const maxW = 1000;
+              const maxH = 1500;
+              let w = img.width;
+              let h = img.height;
+              const scale = Math.min(maxW / w, maxH / h, 1);
+              w = Math.round(w * scale);
+              h = Math.round(h * scale);
+
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL('image/jpeg', 0.94));
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      // ---------------- Add Modal ----------------
+      function openAddModal(seed) {
+        const defaultTab = (seed && seed.tabId && state.tabs.some(t => t.id === seed.tabId))
+          ? seed.tabId
+          : (activeTabId || (state.tabs[0] && state.tabs[0].id) || 'movies');
+
+        const title = (seed && seed.title) || '';
+        draftItem = {
+          title,
+          year: (seed && seed.year) || '',
+          tabId: defaultTab,
+          poster: '',
+          rawPosterUrl: '',
+          hdSharpen: true,
+          themeMatch: true,
+          crop: { x: 50, y: 50, zoom: 1 }
+        };
+
+        modalTitleInput.value = title;
+        // Exact item name only (never auto-append "poster")
+        posterQueryInput.value = title;
+        delete posterQueryInput.dataset.edited;
+        customPosterUrlInput.value = '';
+        uploadPosterInput.value = '';
+        hdSharpenToggle.checked = true;
+        themeMatchToggle.checked = true;
+
+        updateModalSubtitle();
+        renderModalTabPills();
+        syncCropInputs();
+        updatePreview();
+        addModal.classList.remove('hidden');
+        refreshIcons();
+
+        if (!title) {
+          setTimeout(() => modalTitleInput.focus(), 40);
+        } else {
+          setTimeout(() => customPosterUrlInput.focus(), 40);
+        }
+      }
+
+      function updateModalSubtitle() {
+        const tabName = getTabName(draftItem.tabId);
+        modalSubtitle.textContent = `Adding to ${tabName} — open Google Images, copy the HD poster link, then crop & adjust`;
+        confirmAddBtn.textContent = `Save to ${tabName}`;
+      }
+
+      function closeAddModal() {
+        addModal.classList.add('hidden');
+      }
+
+      function renderModalTabPills() {
+        modalTabPills.innerHTML = '';
+        state.tabs.forEach(tab => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const selected = draftItem.tabId === tab.id;
+          btn.className = `tab-pill px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer ${selected ? 'active' : ''}`;
+          btn.textContent = tab.name;
+          btn.addEventListener('click', () => {
+            draftItem.tabId = tab.id;
+            updateModalSubtitle();
+            renderModalTabPills();
+          });
+          modalTabPills.appendChild(btn);
+        });
+      }
+
+      function applyPastedPosterUrl(rawUrl) {
+        const trimmed = (rawUrl || '').trim();
+        draftItem.rawPosterUrl = trimmed;
+        draftItem.poster = upgradeToHighResUrl(trimmed);
+        draftItem.crop = { x: 50, y: 50, zoom: 1 };
+        syncCropInputs();
+        updatePreview();
+      }
+
+      function confirmAddItem() {
+        const title = modalTitleInput.value.trim();
+        if (!title) {
+          showToast('Enter a title first');
+          modalTitleInput.focus();
+          return;
+        }
 
         const newItem = {
           id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-          tabId: tabId,
-          title: cleanTitle,
-          url: state.pendingItem.url || ('https://www.google.com/search?q=' + encodeURIComponent(cleanTitle)),
-          image: state.pendingItem.image || '',
-          createdAt: Date.now()
+          title,
+          year: draftItem.year || '',
+          tabId: draftItem.tabId,
+          poster: draftItem.poster || '',
+          rawPosterUrl: draftItem.rawPosterUrl || '',
+          hdSharpen: draftItem.hdSharpen,
+          themeMatch: draftItem.themeMatch,
+          crop: { ...draftItem.crop },
+          addedAt: Date.now()
         };
 
         state.items.unshift(newItem);
         saveState();
-        closeAddModal();
 
-        // Clear search cleanly
-        state.searchQuery = '';
-        state.searchResults = [];
+        const targetTabName = getTabName(draftItem.tabId);
+        activeTabId = draftItem.tabId;
         searchInput.value = '';
         clearSearchBtn.classList.add('hidden');
-        searchDropdown.classList.add('hidden');
-
-        renderApp();
-        showToast(`Added to ${tab.name}`);
+        closeAddModal();
+        renderView();
+        showToast(`Added "${title}" to ${targetTabName}`);
       }
 
-      // New Tab Modal
-      function openNewTabModal(fromAddModal = false) {
-        state.reopenAddAfterNewTab = fromAddModal;
-        if (fromAddModal) {
-          addToModal.classList.add('hidden');
-        }
+      // ---------------- New Tab Modal ----------------
+      function openNewTabModal() {
         newTabNameInput.value = '';
-        newTabError.classList.add('hidden');
         newTabModal.classList.remove('hidden');
         setTimeout(() => newTabNameInput.focus(), 40);
       }
 
-      function closeNewTab() {
+      function closeNewTabModal() {
         newTabModal.classList.add('hidden');
-        if (state.reopenAddAfterNewTab && state.pendingItem) {
-          renderModalTabChoices();
-          addToModal.classList.remove('hidden');
-        }
-        state.reopenAddAfterNewTab = false;
       }
 
-      function createNewTab(name) {
-        const clean = name.trim();
-        if (!clean) {
-          newTabError.textContent = 'Enter a tab name.';
-          newTabError.classList.remove('hidden');
+      function confirmNewTab() {
+        const name = newTabNameInput.value.trim();
+        if (!name) {
+          showToast('Enter a tab name');
+          newTabNameInput.focus();
           return;
         }
-        const exists = state.tabs.some((t) => t.name.toLowerCase() === clean.toLowerCase());
+        const exists = state.tabs.some(t => t.name.toLowerCase() === name.toLowerCase());
         if (exists) {
-          newTabError.textContent = 'That tab already exists.';
-          newTabError.classList.remove('hidden');
+          showToast('That tab already exists');
           return;
         }
-
-        const newTab = {
-          id: 'tab_' + Date.now(),
-          name: clean,
-          isDefault: false
-        };
-
-        state.tabs.push(newTab);
+        const id = 'tab_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + Date.now().toString(36);
+        state.tabs.push({ id, name, builtin: false });
         saveState();
-        newTabModal.classList.add('hidden');
-
-        if (state.reopenAddAfterNewTab && state.pendingItem) {
-          state.reopenAddAfterNewTab = false;
-          renderModalTabChoices();
-          addToModal.classList.remove('hidden');
-          showToast(`Created "${clean}"`);
-          return;
-        }
-
-        state.reopenAddAfterNewTab = false;
-        renderApp();
-        showToast(`Created "${clean}"`);
+        activeTabId = id;
+        closeNewTabModal();
+        renderView();
+        showToast(`Created "${name}" tab`);
       }
 
-      // Event Listeners
-      searchInput.addEventListener('input', (e) => {
-        state.searchQuery = e.target.value;
-        if (state.searchQuery.trim()) {
-          clearSearchBtn.classList.remove('hidden');
-        } else {
-          clearSearchBtn.classList.add('hidden');
-        }
-
-        if (searchTimer) clearTimeout(searchTimer);
-        searchTimer = setTimeout(() => {
-          runLiveSearch(state.searchQuery);
-        }, 280);
+      // ---------------- Event Listeners ----------------
+      navHomeBtn.addEventListener('click', () => {
+        activeTabId = null;
+        renderView();
       });
 
-      searchInput.addEventListener('focus', () => {
-        if (state.searchQuery.trim()) {
-          searchDropdown.classList.remove('hidden');
+      navNewTabBtn.addEventListener('click', openNewTabModal);
+
+      tabAddBtn.addEventListener('click', () => {
+        openAddModal({
+          title: '',
+          year: '',
+          tabId: activeTabId || 'movies'
+        });
+      });
+
+      searchInput.addEventListener('input', () => {
+        const val = searchInput.value;
+        clearSearchBtn.classList.toggle('hidden', !val.length);
+        closeAddToTabMenu();
+        clearTimeout(searchDebounce);
+        if (!val.trim()) {
+          hideSuggestions();
+          return;
         }
+        searchDebounce = setTimeout(() => runLiveSearch(val), 280);
       });
 
       searchInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          const q = searchInput.value.trim();
-          if (!q) return;
-          if (isLikelyUrl(q)) {
-            const fullUrl = normalizeUrl(q);
-            openAddToModal({
-              title: inferTitleFromUrl(fullUrl),
-              url: fullUrl,
-              image: ''
-            });
-          } else {
-            runLiveSearch(q);
-          }
+          const val = searchInput.value.trim();
+          if (!val) return;
+          hideSuggestions();
+          addToTabMenu.classList.remove('hidden');
+        } else if (e.key === 'Escape') {
+          hideSuggestions();
+          closeAddToTabMenu();
         }
       });
 
       clearSearchBtn.addEventListener('click', () => {
-        state.searchQuery = '';
-        state.searchResults = [];
         searchInput.value = '';
         clearSearchBtn.classList.add('hidden');
-        searchDropdown.classList.add('hidden');
+        hideSuggestions();
+        closeAddToTabMenu();
         searchInput.focus();
       });
 
-      googleLaunchBtn.addEventListener('click', () => {
-        openGoogleSearch(searchInput.value);
-      });
-
-      primaryAddBtn.addEventListener('click', () => {
+      googleFallbackBtn.addEventListener('click', () => {
         const q = searchInput.value.trim();
-        if (!q) {
-          openAddToModal({ title: '', url: '', image: '' });
-          return;
+        const url = q
+          ? `https://www.google.com/search?q=${encodeURIComponent(q)}`
+          : 'https://www.google.com/';
+        window.open(url, '_blank', 'noopener,noreferrer');
+      });
+
+      quickAddBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        hideSuggestions();
+        addToTabMenu.classList.toggle('hidden');
+        refreshIcons();
+      });
+
+      modalTitleInput.addEventListener('input', () => {
+        const val = modalTitleInput.value;
+        draftItem.title = val;
+        if (!posterQueryInput.dataset.edited) {
+          posterQueryInput.value = val.trim();
         }
-        if (isLikelyUrl(q)) {
-          const fullUrl = normalizeUrl(q);
-          openAddToModal({
-            title: inferTitleFromUrl(fullUrl),
-            url: fullUrl,
-            image: ''
-          });
-        } else if (state.searchResults.length > 0 && state.searchResults[0].title.toLowerCase() === q.toLowerCase()) {
-          openAddToModal(state.searchResults[0]);
-        } else {
-          openAddToModal({
-            title: q,
-            url: 'https://www.google.com/search?q=' + encodeURIComponent(q),
-            image: ''
-          });
+        updatePreview();
+      });
+
+      posterQueryInput.addEventListener('input', () => {
+        posterQueryInput.dataset.edited = '1';
+      });
+
+      posterQueryInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          openGoogleImagesHD(posterQueryInput.value || modalTitleInput.value);
         }
       });
 
-      // Delegated clicks inside search dropdown
-      searchDropdown.addEventListener('click', (e) => {
-        const resultBtn = e.target.closest('[data-add-result-idx]');
-        if (resultBtn) {
-          const idx = Number(resultBtn.getAttribute('data-add-result-idx'));
-          const chosen = state.searchResults[idx];
-          if (chosen) {
-            openAddToModal(chosen);
+      openMinimalGoogleBtn.addEventListener('click', () => {
+        const q = posterQueryInput.value.trim() || modalTitleInput.value.trim();
+        openGoogleImagesHD(q);
+      });
+
+      googleQueryChips.querySelectorAll('[data-suffix]').forEach(chip => {
+        chip.addEventListener('click', () => {
+          const base = modalTitleInput.value.trim() || posterQueryInput.value.trim();
+          if (!base) {
+            showToast('Enter a title first');
+            modalTitleInput.focus();
+            return;
           }
-          return;
-        }
+          const suffix = (chip.dataset.suffix || '').trim();
+          const q = suffix ? `${base} ${suffix}` : base;
+          posterQueryInput.value = q;
+          posterQueryInput.dataset.edited = '1';
+          openGoogleImagesHD(q);
+        });
+      });
 
-        if (e.target.closest('[data-pick-link]')) {
-          const fullUrl = normalizeUrl(state.searchQuery);
-          openAddToModal({
-            title: inferTitleFromUrl(fullUrl),
-            url: fullUrl,
-            image: ''
-          });
-          return;
-        }
+      customPosterUrlInput.addEventListener('input', () => {
+        applyPastedPosterUrl(customPosterUrlInput.value);
+      });
 
-        if (e.target.closest('[data-add-raw-query]')) {
-          const q = state.searchQuery.trim();
-          if (q) {
-            openAddToModal({
-              title: q,
-              url: 'https://www.google.com/search?q=' + encodeURIComponent(q),
-              image: ''
-            });
+      pasteClipboardBtn.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const text = await navigator.clipboard.readText();
+            if (text && text.trim()) {
+              customPosterUrlInput.value = text.trim();
+              applyPastedPosterUrl(text.trim());
+              showToast('Poster link pasted');
+              return;
+            }
           }
-          return;
-        }
-
-        if (e.target.closest('[data-open-google]')) {
-          openGoogleSearch(state.searchQuery);
-        }
-      });
-
-      // Delegated tab pill clicks on Home
-      homeTabPills.addEventListener('click', (e) => {
-        const tabBtn = e.target.closest('[data-open-tab]');
-        if (tabBtn) {
-          openTab(tabBtn.getAttribute('data-open-tab'));
-          return;
-        }
-        if (e.target.closest('#homeNewTabBtn')) {
-          openNewTabModal(false);
+          customPosterUrlInput.focus();
+          showToast('Press Ctrl+V to paste the image link');
+        } catch {
+          customPosterUrlInput.focus();
+          showToast('Press Ctrl+V to paste the image link');
         }
       });
 
-      // Delegated tab clicks on Top Strip
-      topTabStrip.addEventListener('click', (e) => {
-        const tabBtn = e.target.closest('[data-open-tab]');
-        if (tabBtn) {
-          openTab(tabBtn.getAttribute('data-open-tab'));
+      uploadPosterInput.addEventListener('change', async () => {
+        const file = uploadPosterInput.files && uploadPosterInput.files[0];
+        if (!file) return;
+        try {
+          const dataUrl = await processHighResUpload(file);
+          customPosterUrlInput.value = '';
+          draftItem.rawPosterUrl = dataUrl;
+          draftItem.poster = dataUrl;
+          draftItem.crop = { x: 50, y: 50, zoom: 1 };
+          syncCropInputs();
+          updatePreview();
+          showToast('High-res poster loaded');
+        } catch {
+          showToast('Could not read that image');
         }
       });
 
-      goHomeBtn.addEventListener('click', () => goHome(false));
-      topNewTabBtn.addEventListener('click', () => openNewTabModal(false));
-      tabQuickAddBtn.addEventListener('click', () => goHome(true));
-      emptyGoSearchBtn.addEventListener('click', () => goHome(true));
-
-      // Remove item in Tab Grid (clicking an item card itself does nothing)
-      tabItemsGrid.addEventListener('click', (e) => {
-        const removeBtn = e.target.closest('[data-remove-item]');
-        if (!removeBtn) return;
-        const itemId = removeBtn.getAttribute('data-remove-item');
-        state.items = state.items.filter((i) => i.id !== itemId);
-        saveState();
-        renderTabView();
-        showToast('Removed');
+      clearPosterBtn.addEventListener('click', () => {
+        customPosterUrlInput.value = '';
+        uploadPosterInput.value = '';
+        draftItem.poster = '';
+        draftItem.rawPosterUrl = '';
+        resetCrop();
+        updatePreview();
       });
 
-      // Add To Modal events
-      closeAddToModal.addEventListener('click', closeAddModal);
-      addToModal.addEventListener('click', (e) => {
-        if (e.target === addToModal) closeAddModal();
+      hdSharpenToggle.addEventListener('change', () => {
+        draftItem.hdSharpen = hdSharpenToggle.checked;
+        updatePreview();
       });
-      modalTabChoices.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-save-to-tab]');
-        if (btn) {
-          savePendingItemToTab(btn.getAttribute('data-save-to-tab'));
-        }
-      });
-      modalCreateTabBtn.addEventListener('click', () => openNewTabModal(true));
 
-      // New Tab Modal events
-      closeNewTabModal.addEventListener('click', closeNewTab);
-      cancelNewTabBtn.addEventListener('click', closeNewTab);
+      themeMatchToggle.addEventListener('change', () => {
+        draftItem.themeMatch = themeMatchToggle.checked;
+        updatePreview();
+      });
+
+      closeAddModalBtn.addEventListener('click', closeAddModal);
+      cancelAddBtn.addEventListener('click', closeAddModal);
+      confirmAddBtn.addEventListener('click', confirmAddItem);
+      addModal.addEventListener('click', (e) => {
+        if (e.target === addModal) closeAddModal();
+      });
+
+      closeNewTabModalBtn.addEventListener('click', closeNewTabModal);
+      cancelNewTabBtn.addEventListener('click', closeNewTabModal);
+      confirmNewTabBtn.addEventListener('click', confirmNewTab);
       newTabModal.addEventListener('click', (e) => {
-        if (e.target === newTabModal) closeNewTab();
+        if (e.target === newTabModal) closeNewTabModal();
       });
-      newTabForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        createNewTab(newTabNameInput.value);
-      });
-
-      // Delete Custom Tab events
-      deleteCustomTabBtn.addEventListener('click', () => {
-        const tab = state.tabs.find((t) => t.id === state.activeTabId);
-        if (!tab || tab.isDefault) return;
-        deleteTabDesc.textContent = `Delete "${tab.name}" and all items inside it?`;
-        deleteTabModal.classList.remove('hidden');
-      });
-      cancelDeleteTabBtn.addEventListener('click', () => {
-        deleteTabModal.classList.add('hidden');
-      });
-      deleteTabModal.addEventListener('click', (e) => {
-        if (e.target === deleteTabModal) deleteTabModal.classList.add('hidden');
-      });
-      confirmDeleteTabBtn.addEventListener('click', () => {
-        const tabId = state.activeTabId;
-        state.tabs = state.tabs.filter((t) => t.id !== tabId);
-        state.items = state.items.filter((i) => i.tabId !== tabId);
-        saveState();
-        deleteTabModal.classList.add('hidden');
-        goHome(false);
-        showToast('Tab deleted');
-      });
-
-      // Close search dropdown on outside click
-      document.addEventListener('click', (e) => {
-        if (!e.target.closest('.search-shell') && !e.target.closest('#searchDropdown')) {
-          searchDropdown.classList.add('hidden');
+      newTabNameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          confirmNewTab();
         }
       });
 
-      // Keyboard shortcuts
+      document.addEventListener('click', (e) => {
+        if (!suggestionsBox.contains(e.target) && e.target !== searchInput) {
+          hideSuggestions();
+        }
+        if (!addToTabMenu.contains(e.target) && !quickAddBtn.contains(e.target)) {
+          closeAddToTabMenu();
+        }
+      });
+
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          searchDropdown.classList.add('hidden');
-          if (!addToModal.classList.contains('hidden')) closeAddModal();
-          if (!newTabModal.classList.contains('hidden')) closeNewTab();
-          if (!deleteTabModal.classList.contains('hidden')) deleteTabModal.classList.add('hidden');
-        }
-        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-          e.preventDefault();
-          if (state.view !== 'home') goHome(true);
-          else searchInput.focus();
+          closeAddModal();
+          closeNewTabModal();
+          hideSuggestions();
+          closeAddToTabMenu();
         }
       });
 
-      // Init
-      loadState();
-      renderApp();
+      renderView();
     })();
   </script>
 </body>
