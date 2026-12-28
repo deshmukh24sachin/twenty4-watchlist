@@ -2,1955 +2,971 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>24</title>
-  <meta name="theme-color" content="#090506" />
+  <meta name="theme-color" content="#090708" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="24" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23090506'/%3E%3Cpath d='M18 12h28a4 4 0 0 1 4 4v36l-18-10-18 10V16a4 4 0 0 1 4-4z' fill='%23e11d48'/%3E%3Cpolygon points='28,22 28,36 40,29' fill='%23fff1f2'/%3E%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='42' fill='%23090506'/%3E%3Cpath d='M50 34h80a10 10 0 0 1 10 10v102l-50-28-50 28V44a10 10 0 0 1 10-10z' fill='%23e11d48'/%3E%3Cpolygon points='78,62 78,104 114,83' fill='%23fff1f2'/%3E%3C/svg%3E" />
-  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%2224%22%2C%22short_name%22%3A%2224%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23090506%22%2C%22theme_color%22%3A%22%23090506%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%2520viewBox%3D'0%25200%2520512%2520512'%253E%253Crect%2520width%3D'512'%2520height%3D'512'%2520rx%3D'120'%2520fill%3D'%2523090506'%2F%253E%253Cpath%2520d%3D'M144%252096h224a28%252028%25200%25200%25201%252028%252028v292l-140-78-140%252078V124a28%252028%25200%25200%25201%252028-28z'%2520fill%3D'%2523e11d48'%2F%253E%253Cpolygon%2520points%3D'222%2C176%2520222%2C296%2520324%2C236'%2520fill%3D'%2523fff1f2'%2F%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22512x512%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D" />
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-base: #070405;
-      --glow-primary: rgba(190, 18, 60, 0.24);
-      --glow-secondary: rgba(136, 19, 55, 0.16);
-      --glass-bg: rgba(24, 14, 17, 0.62);
-      --glass-border: rgba(255, 255, 255, 0.09);
+      --bg: #080607;
+      --surface: rgba(255, 255, 255, 0.04);
+      --surface-hover: rgba(255, 255, 255, 0.08);
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f5f5f7;
+      --muted: rgba(245, 245, 247, 0.5);
       --accent: #e11d48;
-      --accent-soft: rgba(225, 29, 72, 0.22);
-      --accent-border: rgba(244, 63, 94, 0.55);
+      --accent-glow: rgba(225, 29, 72, 0.28);
+      --radius: 16px;
     }
 
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
-    html, body {
-      margin: 0;
-      padding: 0;
-      min-height: 100%;
-      background-color: var(--bg-base);
-      color: #f8fafc;
+    body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      -webkit-font-smoothing: antialiased;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
       overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 50% -10%, var(--accent-glow), transparent 52%),
+        radial-gradient(circle at 85% 20%, rgba(159, 18, 57, 0.14), transparent 40%);
     }
 
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      z-index: -1;
-      pointer-events: none;
-      background:
-        radial-gradient(ellipse 68% 52% at 50% -6%, var(--glow-primary), transparent 68%),
-        radial-gradient(ellipse 46% 42% at 84% 18%, var(--glow-secondary), transparent 65%),
-        radial-gradient(ellipse 42% 38% at 15% 88%, rgba(159, 18, 57, 0.10), transparent 70%);
-      transition: opacity 0.35s ease;
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 36px 24px 80px;
     }
 
-    body[data-glow="low"]::before { opacity: 0.45; }
-    body[data-glow="medium"]::before { opacity: 1; }
-    body[data-glow="high"]::before { opacity: 1.45; }
-
-    .glass {
-      background: var(--glass-bg);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      border: 1px solid var(--glass-border);
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 32px;
     }
 
-    .glass-strong {
-      background: rgba(19, 10, 13, 0.88);
-      backdrop-filter: blur(28px);
-      -webkit-backdrop-filter: blur(28px);
-      border: 1px solid rgba(255, 255, 255, 0.11);
-    }
-
-    .tab-pill {
-      transition: all 0.18s ease;
-      border: 1px solid rgba(255, 255, 255, 0.10);
-      background: rgba(255, 255, 255, 0.04);
-      color: rgba(255, 255, 255, 0.82);
-    }
-
-    .tab-pill:hover {
-      background: rgba(255, 255, 255, 0.09);
-      border-color: rgba(255, 255, 255, 0.18);
-      color: #ffffff;
-    }
-
-    .tab-pill.active {
-      background: var(--accent-soft);
-      border-color: var(--accent-border);
-      color: #ffffff;
-      box-shadow: 0 0 20px rgba(225, 29, 72, 0.22);
-    }
-
-    .tab-pill.key-selected {
-      background: rgba(225, 29, 72, 0.28);
-      border-color: #fb7185;
-      color: #ffffff;
-      box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.35), 0 0 22px rgba(225, 29, 72, 0.32);
-      transform: translateY(-1px);
-    }
-
-    .poster-card {
-      position: relative;
-      aspect-ratio: 2 / 3;
-      border-radius: 16px;
-      overflow: hidden;
-      background: linear-gradient(160deg, rgba(34, 18, 22, 0.92), rgba(14, 8, 10, 0.98));
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
-      transition: border-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
+    .brand {
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      color: var(--text);
       user-select: none;
     }
 
-    .poster-card:hover {
-      border-color: rgba(244, 63, 94, 0.42);
-      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.6), 0 0 26px rgba(225, 29, 72, 0.14);
+    .icon-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .icon-btn:hover {
+      background: var(--surface-hover);
+      color: var(--text);
+      border-color: rgba(255,255,255,0.18);
     }
 
-    .poster-img {
-      display: block;
-      width: 100%;
-      height: 100%;
+    /* Search Bar */
+    .search-wrap {
+      position: relative;
+      max-width: 640px;
+      margin: 0 auto 36px;
+    }
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(20, 16, 18, 0.75);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 10px 16px 10px 20px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .search-box:focus-within {
+      border-color: rgba(225, 29, 72, 0.55);
+      box-shadow: 0 12px 44px rgba(225, 29, 72, 0.16);
+    }
+
+    .search-box input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    .search-box input::placeholder { color: var(--muted); }
+
+    .add-manual-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.2s ease;
+    }
+    .add-manual-btn:hover { opacity: 0.88; }
+
+    /* Live Search Dropdown */
+    .search-results {
+      position: absolute;
+      top: calc(100% + 10px);
+      left: 0;
+      right: 0;
+      background: rgba(16, 13, 15, 0.96);
+      backdrop-filter: blur(24px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      z-index: 40;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+      display: none;
+      max-height: 420px;
+      overflow-y: auto;
+    }
+    .search-results.open { display: block; }
+
+    .result-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 14px;
+      cursor: pointer;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      transition: background 0.15s ease;
+    }
+    .result-item:last-child { border-bottom: none; }
+    .result-item:hover { background: rgba(255, 255, 255, 0.06); }
+
+    .result-poster {
+      width: 40px;
+      height: 58px;
+      border-radius: 6px;
       object-fit: cover;
-      will-change: transform;
-      image-rendering: -webkit-optimize-contrast;
+      background: rgba(255,255,255,0.06);
+      flex-shrink: 0;
     }
 
-    .poster-sharpen {
-      filter: url(#hd-sharpen) contrast(1.03) saturate(1.04);
+    .result-meta { flex: 1; min-width: 0; }
+    .result-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .result-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
     }
 
-    .poster-theme-grade {
-      filter: contrast(1.08) saturate(0.88) sepia(0.12) hue-rotate(-14deg) brightness(0.95);
+    .result-add-tag {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(225, 29, 72, 0.12);
     }
 
-    .poster-sharpen.poster-theme-grade {
-      filter: url(#hd-sharpen) contrast(1.09) saturate(0.90) sepia(0.12) hue-rotate(-14deg) brightness(0.95);
+    .search-status {
+      padding: 16px;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--muted);
     }
 
-    .poster-scrim {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(to top, rgba(6, 3, 4, 0.90) 0%, rgba(6, 3, 4, 0.34) 30%, transparent 62%);
-      pointer-events: none;
-    }
-
-    .poster-remove-btn {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      width: 28px;
-      height: 28px;
-      border-radius: 9999px;
-      background: rgba(10, 6, 8, 0.78);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: rgba(255, 255, 255, 0.85);
+    /* Tabs */
+    .tabs {
       display: flex;
       align-items: center;
       justify-content: center;
-      opacity: 0;
-      transition: opacity 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+      flex-wrap: wrap;
+      gap: 24px;
+      margin-bottom: 34px;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.95rem;
+      font-weight: 500;
       cursor: pointer;
-      z-index: 3;
+      padding: 6px 2px;
+      position: relative;
+      transition: color 0.2s ease;
+    }
+    .tab-btn:hover { color: rgba(245, 245, 247, 0.85); }
+    .tab-btn.active {
+      color: var(--text);
+      font-weight: 700;
+    }
+    .tab-btn.active::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 2px;
+      background: var(--accent);
+      border-radius: 2px;
+    }
+    /* Minimal text-only keyboard preview state */
+    .tab-btn.kbd-focus {
+      color: var(--accent);
     }
 
-    .poster-card:hover .poster-remove-btn,
-    .poster-remove-btn:focus-visible {
-      opacity: 1;
-    }
-
-    .poster-remove-btn:hover {
-      background: rgba(225, 29, 72, 0.92);
-      border-color: rgba(251, 113, 133, 0.8);
-      color: #ffffff;
-    }
-
-    .poster-grid-compact {
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-      gap: 14px;
-    }
-
-    .poster-grid-default {
-      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-      gap: 18px;
-    }
-
-    .poster-grid-large {
-      grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+    /* Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
       gap: 22px;
     }
 
-    @media (max-width: 640px) {
-      .poster-grid-compact,
-      .poster-grid-default,
-      .poster-grid-large {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
-      }
-      .poster-remove-btn { opacity: 0.88; }
+    .card {
+      position: relative;
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      transition: transform 0.22s ease, border-color 0.22s ease;
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(225, 29, 72, 0.45);
     }
 
-    input[type="range"] {
-      accent-color: #e11d48;
+    .poster-box {
+      position: relative;
+      aspect-ratio: 2 / 3;
+      width: 100%;
+      overflow: hidden;
+      background: #141012;
     }
 
-    ::-webkit-scrollbar { width: 7px; height: 7px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 999px; }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(244, 63, 94, 0.45); }
+    .poster-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.25s ease;
+    }
+
+    .poster-fallback {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+      background: linear-gradient(145deg, #1b1316, #0d0a0b);
+    }
+
+    .card-actions {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      display: flex;
+      gap: 6px;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+    .card:hover .card-actions { opacity: 1; }
+
+    .mini-btn {
+      background: rgba(10, 8, 9, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.16);
+      color: #fff;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .mini-btn:hover { background: var(--accent); border-color: var(--accent); }
+
+    .card-body {
+      padding: 12px;
+    }
+    .card-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .card-year {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 72px 20px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(10px);
+      display: none;
+      place-items: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: grid; }
+
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      background: #120e10;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .modal-head h2 { font-size: 1.1rem; font-weight: 700; }
+
+    .field { margin-bottom: 16px; }
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+    .field input, .field select {
+      width: 100%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9rem;
+      outline: none;
+    }
+    .field input:focus { border-color: var(--accent); }
+
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--surface-hover); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); }
+    .btn.primary:hover { opacity: 0.9; }
+
+    .section-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 20px 0;
+    }
+
+    .crop-preview {
+      width: 130px;
+      aspect-ratio: 2 / 3;
+      margin: 0 auto 14px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #090708;
+    }
+    .crop-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1b1417;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 200;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
 </head>
-<body data-ui-version="1" data-glow="medium" class="min-h-screen selection:bg-rose-600/40 selection:text-white">
-
-  <!-- Inline SVG HD Sharpen filter (never display:none so Chromium/Edge always resolves url(#hd-sharpen)) -->
-  <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;">
-    <defs>
-      <filter id="hd-sharpen" color-interpolation-filters="sRGB">
-        <feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -0.35 0 -0.35 2.4 -0.35 0 -0.35 0" />
-      </filter>
-    </defs>
-  </svg>
-
-  <!-- HOME VIEW -->
-  <main id="view-home" class="min-h-screen flex flex-col items-center justify-center px-4 py-12 relative">
-    <!-- Top-right Settings button -->
-    <div class="fixed top-5 right-5 z-30">
-      <button id="home-settings-btn" type="button" title="Settings" aria-label="Open Settings"
-        class="glass w-10 h-10 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:border-rose-400/50 transition">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">twenty4</div>
+      <button class="icon-btn" id="openSettingsBtn" title="Settings" aria-label="Settings">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
         </svg>
       </button>
-    </div>
-
-    <div class="w-full max-w-2xl flex flex-col items-center">
-      <!-- Wordmark -->
-      <h1 class="text-5xl sm:text-6xl font-black tracking-tight text-white mb-8 select-none">twenty4</h1>
-
-      <!-- Search Bar -->
-      <div class="w-full relative">
-        <div class="glass rounded-full px-4 py-2.5 flex items-center gap-2.5 shadow-2xl focus-within:border-rose-500/60 transition">
-          <svg class="w-5 h-5 text-white/45 shrink-0 ml-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <input id="home-search-input" type="text" autocomplete="off" spellcheck="false"
-            placeholder="Search movies, shows, documentaries, books, or paste a link..."
-            class="w-full bg-transparent text-white placeholder-white/40 text-sm sm:text-base focus:outline-none py-1" />
-          <button id="home-search-clear" type="button" aria-label="Clear search"
-            class="hidden text-white/45 hover:text-white p-1 rounded-full transition">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-
-          <!-- + Add to dropdown -->
-          <div class="relative shrink-0">
-            <button id="home-addto-btn" type="button"
-              class="bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-full flex items-center gap-1.5 transition shadow-lg shadow-rose-950/50">
-              <span>+ Add to</span>
-              <svg class="w-3.5 h-3.5 opacity-85" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-            <div id="home-addto-menu" class="hidden absolute right-0 mt-2 w-48 glass-strong rounded-2xl p-1.5 shadow-2xl z-40"></div>
-          </div>
-        </div>
-
-        <!-- Live Search Results Dropdown -->
-        <div id="home-results" class="hidden absolute left-0 right-0 mt-2.5 glass-strong rounded-2xl overflow-hidden shadow-2xl z-30 max-h-[420px] overflow-y-auto divide-y divide-white/5"></div>
-      </div>
-
-      <!-- Clean Tab Pills -->
-      <div id="home-tabs" class="mt-7 flex flex-wrap items-center justify-center gap-2.5"></div>
-    </div>
-  </main>
-
-  <!-- TAB VIEW -->
-  <section id="view-tab" class="hidden min-h-screen px-4 sm:px-8 pt-6 pb-20 max-w-7xl mx-auto">
-    <!-- Floating Glass Pill Navbar -->
-    <header class="glass rounded-full px-3 sm:px-4 py-2 flex items-center justify-between gap-2 mb-9 sticky top-4 z-30 shadow-2xl">
-      <button id="nav-home-btn" type="button"
-        class="tab-pill rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium shrink-0 flex items-center gap-1.5">
-        <span>&larr; Home</span>
-      </button>
-
-      <nav id="nav-tabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 max-w-full"></nav>
-
-      <div class="flex items-center gap-1.5 shrink-0">
-        <button id="nav-new-tab-btn" type="button"
-          class="tab-pill rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium">
-          + New Tab
-        </button>
-        <button id="nav-settings-btn" type="button" title="Settings" aria-label="Open Settings"
-          class="tab-pill w-9 h-9 rounded-full flex items-center justify-center">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-        </button>
-      </div>
     </header>
 
-    <!-- Tab Header -->
-    <div class="flex items-center justify-between gap-4 mb-7">
-      <div class="flex items-center gap-3 min-w-0">
-        <h2 id="tab-title" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white truncate"></h2>
-        <span id="tab-count" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-950/70 border border-rose-500/30 text-rose-200">0</span>
+    <div class="search-wrap">
+      <div class="search-box">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="rgba(245,245,247,0.45)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input id="searchInput" type="text" placeholder="Search movies, shows, documentaries, or books..." autocomplete="off" />
+        <button class="add-manual-btn" id="manualAddBtn">+ Add</button>
       </div>
-      <button id="tab-add-btn" type="button"
-        class="bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold px-4 py-2 rounded-full transition shadow-lg shadow-rose-950/50 shrink-0">
-        + Add
-      </button>
+      <div class="search-results" id="searchResults"></div>
     </div>
 
-    <!-- Poster Grid -->
-    <div id="tab-grid" class="grid poster-grid-default"></div>
+    <nav class="tabs" id="tabsBar"></nav>
 
-    <!-- Empty State -->
-    <div id="tab-empty" class="hidden py-24 text-center">
-      <p class="text-white/45 text-sm">No items here yet. Click <span class="text-white/80 font-medium">+ Add</span> or search from Home to add your first poster.</p>
-    </div>
-  </section>
+    <main id="watchlistGrid" class="grid"></main>
+    <div id="emptyState" class="empty-state" style="display:none;">Nothing here yet. Search above to add to this tab.</div>
+  </div>
 
-  <!-- Minimal Text-Only Keyboard Quick-Jump Indicator -->
-  <div id="quick-jump-toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-40 pointer-events-none text-xs sm:text-sm font-medium tracking-wide text-white/75 select-none"></div>
-
-  <!-- ADD / POSTER CROP MODAL -->
-  <div id="poster-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-    <div class="glass-strong rounded-3xl w-full max-w-3xl p-5 sm:p-6 shadow-2xl my-auto">
-      <div class="flex items-center justify-between gap-3 mb-5">
-        <div>
-          <h3 id="poster-modal-heading" class="text-lg font-bold text-white">Add Poster</h3>
-          <p id="poster-modal-sub" class="text-xs text-white/50 mt-0.5"></p>
-        </div>
-        <button id="poster-modal-close" type="button" aria-label="Close modal"
-          class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/70 hover:text-white transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Settings</h2>
+        <button class="icon-btn" id="closeSettingsBtn">&times;</button>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
-        <!-- Left: Live Interactive Crop Preview -->
-        <div class="md:col-span-5 flex flex-col items-center">
-          <div id="crop-preview-box" class="poster-card w-full max-w-[230px] cursor-grab active:cursor-grabbing relative">
-            <img id="crop-preview-img" src="" alt="Poster preview" referrerpolicy="no-referrer"
-              class="poster-img hidden" draggable="false" />
-            <div id="crop-preview-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-4 text-white/35 text-xs">
-              <span>Paste an HD image link or upload a poster</span>
-            </div>
-            <div class="poster-scrim"></div>
-            <div id="crop-preview-title" class="absolute bottom-3 left-3.5 right-3.5 text-sm font-bold text-white leading-tight line-clamp-2 pointer-events-none"></div>
-            <span id="crop-res-badge" class="hidden absolute top-2.5 left-2.5 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/75 border border-white/15 text-white/85 pointer-events-none"></span>
-          </div>
-          <p class="text-[11px] text-white/40 mt-2.5 text-center">Drag directly on the poster to reposition</p>
+      <div class="field">
+        <label for="tmdbKeyInput">TMDB API Key (Free — Movies, Shows & Documentaries)</label>
+        <div class="row">
+          <input id="tmdbKeyInput" type="password" placeholder="Paste your TMDB v3 API key..." style="flex:1;" />
+          <button class="btn primary" id="saveTmdbBtn">Save</button>
         </div>
+      </div>
 
-        <!-- Right: Form & Controls -->
-        <div class="md:col-span-7 flex flex-col gap-4">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label for="item-title-input" class="block text-xs font-medium text-white/60 mb-1">Title</label>
-              <input id="item-title-input" type="text" placeholder="e.g. The Act of Killing"
-                class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder-white/35 focus:outline-none focus:border-rose-500/60" />
-            </div>
-            <div>
-              <label for="item-tab-select" class="block text-xs font-medium text-white/60 mb-1">Tab</label>
-              <select id="item-tab-select"
-                class="w-full bg-[#160b0e] border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500/60"></select>
-            </div>
-          </div>
+      <div class="section-divider"></div>
 
-          <!-- Direct Google Images HD Link -->
-          <div class="bg-white/[0.03] border border-white/8 rounded-2xl p-3.5">
-            <div class="flex items-center justify-between gap-2 mb-2.5">
-              <span class="text-xs font-semibold text-white/80">Find HD Poster on Google Images</span>
-              <a id="google-images-exact-link" href="https://www.google.com/search?tbm=isch&tbs=isz:l&q=" target="_blank" rel="noopener noreferrer"
-                class="text-xs font-semibold px-3 py-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white transition inline-flex items-center gap-1.5">
-                <span>Google Images (HD)</span>
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                </svg>
-              </a>
-            </div>
-            <div id="google-suffix-chips" class="flex flex-wrap gap-1.5">
-              <a data-suffix="minimal poster" href="#" target="_blank" rel="noopener noreferrer" class="text-[11px] px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/12 text-white/70 hover:text-white border border-white/10 transition">+ Minimal poster</a>
-              <a data-suffix="dark aesthetic" href="#" target="_blank" rel="noopener noreferrer" class="text-[11px] px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/12 text-white/70 hover:text-white border border-white/10 transition">+ Dark aesthetic</a>
-              <a data-suffix="alternative HD" href="#" target="_blank" rel="noopener noreferrer" class="text-[11px] px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/12 text-white/70 hover:text-white border border-white/10 transition">+ Alternative HD</a>
-              <a data-suffix="official HD" href="#" target="_blank" rel="noopener noreferrer" class="text-[11px] px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/12 text-white/70 hover:text-white border border-white/10 transition">+ Official HD</a>
-            </div>
-          </div>
+      <div class="field">
+        <label for="newTabInput">Add Custom Tab</label>
+        <div class="row">
+          <input id="newTabInput" type="text" placeholder="e.g. Anime, Essays..." style="flex:1;" />
+          <button class="btn" id="addTabBtn">Add Tab</button>
+        </div>
+      </div>
 
-          <!-- Poster URL + File Upload -->
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label for="item-poster-input" class="text-xs font-medium text-white/60">Poster Image Link</label>
-              <label class="text-xs font-medium text-rose-400 hover:text-rose-300 cursor-pointer">
-                Upload image
-                <input id="item-poster-file" type="file" accept="image/*" class="hidden" />
-              </label>
-            </div>
-            <input id="item-poster-input" type="url" placeholder="Paste full-size image URL (auto-upgrades known CDNs to HD)..."
-              class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-sm text-white placeholder-white/35 focus:outline-none focus:border-rose-500/60" />
-            <p id="poster-warning" class="hidden text-[11px] text-amber-300 mt-1"></p>
-          </div>
+      <div class="section-divider"></div>
 
-          <!-- Crop & Adjust Sliders -->
-          <div class="bg-white/[0.03] border border-white/8 rounded-2xl p-3.5 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-white/80">Crop &amp; Adjust</span>
-              <button id="crop-reset-btn" type="button" class="text-[11px] text-rose-400 hover:text-rose-300 font-medium">Reset</button>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <div class="flex justify-between text-[11px] text-white/55 mb-1"><span>Zoom</span><span id="crop-zoom-val">100%</span></div>
-                <input id="crop-zoom" type="range" min="100" max="250" step="1" value="100" class="w-full" />
-              </div>
-              <div>
-                <div class="flex justify-between text-[11px] text-white/55 mb-1"><span>Left / Right</span><span id="crop-x-val">50%</span></div>
-                <input id="crop-x" type="range" min="0" max="100" step="1" value="50" class="w-full" />
-              </div>
-              <div>
-                <div class="flex justify-between text-[11px] text-white/55 mb-1"><span>Up / Down</span><span id="crop-y-val">50%</span></div>
-                <input id="crop-y" type="range" min="0" max="100" step="1" value="50" class="w-full" />
-              </div>
-            </div>
-          </div>
+      <div class="field">
+        <label>Backup & Restore (JSON)</label>
+        <div class="row">
+          <button class="btn" id="exportBtn">Export JSON</button>
+          <button class="btn" id="importBtn">Import JSON</button>
+          <input type="file" id="importFile" accept=".json" style="display:none;" />
+        </div>
+      </div>
 
-          <!-- Quality Toggles -->
-          <div class="flex flex-wrap items-center gap-4">
-            <label class="inline-flex items-center gap-2 text-xs text-white/80 cursor-pointer select-none">
-              <input id="item-sharpen-toggle" type="checkbox" checked class="rounded border-white/20 bg-white/10 text-rose-600 focus:ring-rose-500" />
-              <span>HD Sharpen</span>
-            </label>
-            <label class="inline-flex items-center gap-2 text-xs text-white/80 cursor-pointer select-none">
-              <input id="item-theme-toggle" type="checkbox" class="rounded border-white/20 bg-white/10 text-rose-600 focus:ring-rose-500" />
-              <span>Match site theme</span>
-            </label>
-          </div>
+      <div class="section-divider"></div>
 
-          <!-- Action Buttons -->
-          <div class="flex items-center justify-end gap-2.5 pt-1">
-            <button id="poster-cancel-btn" type="button"
-              class="px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-white/70 hover:text-white bg-white/5 hover:bg-white/10 transition">
-              Cancel
-            </button>
-            <button id="poster-save-btn" type="button"
-              class="px-5 py-2 rounded-full text-xs sm:text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white transition shadow-lg shadow-rose-950/50">
-              Save to Watchlist
-            </button>
-          </div>
+      <div class="field">
+        <label>UI Style Versions (Coming Soon)</label>
+        <div class="row">
+          <button class="btn primary" disabled>v1 Ambient Glow</button>
+          <button class="btn" onclick="showToast('v2 Minimal Grid coming soon')">v2 Minimal</button>
+          <button class="btn" onclick="showToast('v3 Cinema Glass coming soon')">v3 Glass</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- NEW TAB MODAL -->
-  <div id="new-tab-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
-    <div class="glass-strong rounded-3xl w-full max-w-sm p-6 shadow-2xl">
-      <h3 class="text-lg font-bold text-white mb-1">New Tab</h3>
-      <p class="text-xs text-white/50 mb-4">Create a new category for your watchlist.</p>
-      <input id="new-tab-name-input" type="text" placeholder="e.g. Anime, Sci-Fi, Classics..."
-        class="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/35 focus:outline-none focus:border-rose-500/60 mb-4" />
-      <div class="flex justify-end gap-2">
-        <button id="new-tab-cancel-btn" type="button" class="px-4 py-2 rounded-full text-xs font-medium text-white/70 hover:text-white bg-white/5 hover:bg-white/10 transition">Cancel</button>
-        <button id="new-tab-create-btn" type="button" class="px-5 py-2 rounded-full text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition">Create</button>
+  <!-- Manual Add / Edit Poster Modal -->
+  <div class="modal-backdrop" id="itemModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="itemModalTitle">Add Item</h2>
+        <button class="icon-btn" id="closeItemBtn">&times;</button>
+      </div>
+
+      <div class="crop-preview" id="cropPreviewWrap" style="display:none;">
+        <img id="cropPreviewImg" src="" alt="Poster preview" />
+      </div>
+
+      <div class="field">
+        <label for="itemTitleInput">Title</label>
+        <input id="itemTitleInput" type="text" placeholder="Enter title..." />
+      </div>
+
+      <div class="field">
+        <label for="itemYearInput">Year / Author (Optional)</label>
+        <input id="itemYearInput" type="text" placeholder="e.g. 2024 or Author name" />
+      </div>
+
+      <div class="field">
+        <label for="itemPosterInput">Poster Image URL (Direct image link)</label>
+        <input id="itemPosterInput" type="url" placeholder="https://..." />
+      </div>
+
+      <div class="row">
+        <div class="field" style="flex:1;">
+          <label for="cropPosY">Vertical Crop (%)</label>
+          <input id="cropPosY" type="range" min="0" max="100" value="50" />
+        </div>
+        <div class="field" style="flex:1;">
+          <label for="cropZoom">Zoom</label>
+          <input id="cropZoom" type="range" min="1" max="1.6" step="0.05" value="1" />
+        </div>
+      </div>
+
+      <div class="row" style="justify-content:flex-end; margin-top:8px;">
+        <button class="btn" id="googleSearchPosterBtn" type="button">Find Poster on Google</button>
+        <button class="btn primary" id="saveItemBtn" type="button">Save Item</button>
       </div>
     </div>
   </div>
 
-  <!-- SETTINGS MODAL -->
-  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-    <div class="glass-strong rounded-3xl w-full max-w-2xl p-5 sm:p-6 shadow-2xl my-auto max-h-[88vh] flex flex-col">
-      <div class="flex items-center justify-between mb-4 shrink-0">
-        <h3 class="text-lg font-bold text-white">Settings</h3>
-        <button id="settings-close-btn" type="button" aria-label="Close Settings"
-          class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/70 hover:text-white transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <!-- Settings Section Tabs -->
-      <div id="settings-nav" class="flex flex-wrap gap-1.5 mb-5 shrink-0">
-        <button data-section="tabs" type="button" class="settings-tab-btn tab-pill active rounded-full px-3.5 py-1.5 text-xs font-semibold">Tabs</button>
-        <button data-section="versions" type="button" class="settings-tab-btn tab-pill rounded-full px-3.5 py-1.5 text-xs font-semibold">Versions</button>
-        <button data-section="keyboard" type="button" class="settings-tab-btn tab-pill rounded-full px-3.5 py-1.5 text-xs font-semibold">Keyboard</button>
-        <button data-section="appearance" type="button" class="settings-tab-btn tab-pill rounded-full px-3.5 py-1.5 text-xs font-semibold">Appearance</button>
-        <button data-section="backup" type="button" class="settings-tab-btn tab-pill rounded-full px-3.5 py-1.5 text-xs font-semibold">Backup &amp; Data</button>
-      </div>
-
-      <!-- Settings Content -->
-      <div class="overflow-y-auto pr-1 space-y-5 flex-1">
-        <!-- TABS SECTION -->
-        <div id="settings-sec-tabs" class="settings-section space-y-3">
-          <div class="flex gap-2">
-            <input id="settings-new-tab-input" type="text" placeholder="Add new tab name..."
-              class="flex-1 bg-white/5 border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white placeholder-white/35 focus:outline-none focus:border-rose-500/60" />
-            <button id="settings-add-tab-btn" type="button"
-              class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition">Add</button>
-          </div>
-          <div id="settings-tabs-list" class="space-y-2"></div>
-        </div>
-
-        <!-- VERSIONS SECTION -->
-        <div id="settings-sec-versions" class="settings-section hidden space-y-3">
-          <p class="text-xs text-white/55">Switch between UI style versions. Version 1 is active by default; Versions 2–4 are ready for future UI themes.</p>
-          <div id="settings-versions-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button data-version="1" type="button" class="version-btn text-left p-4 rounded-2xl border transition">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-bold text-white">Version 1</span>
-                <span class="version-badge text-[10px] font-semibold px-2 py-0.5 rounded-full"></span>
-              </div>
-              <p class="text-xs text-white/55 mt-1">Ambient Cinema Glow (Crimson Glass)</p>
-            </button>
-            <button data-version="2" type="button" class="version-btn text-left p-4 rounded-2xl border transition">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-bold text-white">Version 2</span>
-                <span class="version-badge text-[10px] font-semibold px-2 py-0.5 rounded-full"></span>
-              </div>
-              <p class="text-xs text-white/55 mt-1">Custom UI slot ready</p>
-            </button>
-            <button data-version="3" type="button" class="version-btn text-left p-4 rounded-2xl border transition">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-bold text-white">Version 3</span>
-                <span class="version-badge text-[10px] font-semibold px-2 py-0.5 rounded-full"></span>
-              </div>
-              <p class="text-xs text-white/55 mt-1">Custom UI slot ready</p>
-            </button>
-            <button data-version="4" type="button" class="version-btn text-left p-4 rounded-2xl border transition">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-bold text-white">Version 4</span>
-                <span class="version-badge text-[10px] font-semibold px-2 py-0.5 rounded-full"></span>
-              </div>
-              <p class="text-xs text-white/55 mt-1">Custom UI slot ready</p>
-            </button>
-          </div>
-        </div>
-
-        <!-- KEYBOARD SECTION -->
-        <div id="settings-sec-keyboard" class="settings-section hidden space-y-4">
-          <label class="flex items-center justify-between p-3.5 rounded-2xl bg-white/[0.03] border border-white/8 cursor-pointer">
-            <div>
-              <div class="text-sm font-semibold text-white">Quick-Jump Tab Navigation</div>
-              <div class="text-xs text-white/50">Type a tab's starting letter, then press Enter to open it</div>
-            </div>
-            <input id="setting-quick-jump" type="checkbox" class="w-4 h-4 accent-rose-600" />
-          </label>
-          <label class="flex items-center justify-between p-3.5 rounded-2xl bg-white/[0.03] border border-white/8 cursor-pointer">
-            <div>
-              <div class="text-sm font-semibold text-white">Show Key-Hint Badges</div>
-              <div class="text-xs text-white/50">Display subtle starting-letter badges on tab pills</div>
-            </div>
-            <input id="setting-key-hints" type="checkbox" class="w-4 h-4 accent-rose-600" />
-          </label>
-          <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/8 text-xs text-white/65 space-y-2">
-            <div class="font-semibold text-white/85 mb-1">Shortcut Guide</div>
-            <div class="flex justify-between"><span>Type letter(s)</span><span class="text-white/90">Highlight matching tab (cycles duplicates)</span></div>
-            <div class="flex justify-between"><span>Enter</span><span class="text-white/90">Open highlighted tab</span></div>
-            <div class="flex justify-between"><span>&larr; / &rarr;</span><span class="text-white/90">Nudge tab selection</span></div>
-            <div class="flex justify-between"><span>/</span><span class="text-white/90">Focus Home search bar</span></div>
-            <div class="flex justify-between"><span>Esc</span><span class="text-white/90">Clear selection or close modal</span></div>
-          </div>
-        </div>
-
-        <!-- APPEARANCE SECTION -->
-        <div id="settings-sec-appearance" class="settings-section hidden space-y-4">
-          <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/8 flex items-center justify-between gap-3">
-            <div>
-              <div class="text-sm font-semibold text-white">Poster Grid Size</div>
-              <div class="text-xs text-white/50">Adjust poster card size in tab views</div>
-            </div>
-            <select id="setting-grid-size" class="bg-[#160b0e] border border-white/15 rounded-xl px-3 py-1.5 text-xs text-white">
-              <option value="compact">Compact</option>
-              <option value="default">Default</option>
-              <option value="large">Large</option>
-            </select>
-          </div>
-          <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/8 flex items-center justify-between gap-3">
-            <div>
-              <div class="text-sm font-semibold text-white">Ambient Glow Intensity</div>
-              <div class="text-xs text-white/50">Crimson cinema backdrop glow</div>
-            </div>
-            <select id="setting-glow-intensity" class="bg-[#160b0e] border border-white/15 rounded-xl px-3 py-1.5 text-xs text-white">
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-            </select>
-          </div>
-          <label class="flex items-center justify-between p-3.5 rounded-2xl bg-white/[0.03] border border-white/8 cursor-pointer">
-            <div>
-              <div class="text-sm font-semibold text-white">Default HD Sharpen</div>
-              <div class="text-xs text-white/50">Apply crisp unsharp-mask filter to new posters</div>
-            </div>
-            <input id="setting-default-sharpen" type="checkbox" class="w-4 h-4 accent-rose-600" />
-          </label>
-          <label class="flex items-center justify-between p-3.5 rounded-2xl bg-white/[0.03] border border-white/8 cursor-pointer">
-            <div>
-              <div class="text-sm font-semibold text-white">Default Match Site Theme</div>
-              <div class="text-xs text-white/50">Subtle dark crimson color grade on new posters</div>
-            </div>
-            <input id="setting-default-theme" type="checkbox" class="w-4 h-4 accent-rose-600" />
-          </label>
-        </div>
-
-        <!-- BACKUP & DATA SECTION -->
-        <div id="settings-sec-backup" class="settings-section hidden space-y-3">
-          <div class="p-4 rounded-2xl bg-rose-950/30 border border-rose-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div class="text-sm font-bold text-white">Download index.html</div>
-              <div class="text-xs text-white/60">Save a clean copy named <code class="text-rose-300">index.html</code> for GitHub Pages.</div>
-            </div>
-            <button id="btn-download-index" type="button"
-              class="px-4 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition shrink-0">
-              Download index.html
-            </button>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button id="btn-export-json" type="button"
-              class="p-3.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-left transition">
-              <div class="text-sm font-semibold text-white">Export JSON Backup</div>
-              <div class="text-xs text-white/50 mt-0.5">Download all tabs, posters, and settings</div>
-            </button>
-            <label class="p-3.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-left transition cursor-pointer block">
-              <div class="text-sm font-semibold text-white">Import JSON Backup</div>
-              <div class="text-xs text-white/50 mt-0.5">Restore tabs and items from a backup file</div>
-              <input id="input-import-json" type="file" accept="application/json,.json" class="hidden" />
-            </label>
-          </div>
-
-          <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-white/8 flex items-center justify-between gap-3">
-            <div>
-              <div class="text-sm font-semibold text-rose-300">Reset All Data</div>
-              <div class="text-xs text-white/50">Restore default tabs and clear all saved items</div>
-            </div>
-            <button id="btn-reset-data" type="button"
-              class="px-3.5 py-1.5 rounded-full bg-rose-950/70 hover:bg-rose-600 border border-rose-500/40 text-xs font-semibold text-rose-200 hover:text-white transition">
-              Reset
-            </button>
-          </div>
-          <div id="reset-confirm-bar" class="hidden p-3 rounded-2xl bg-rose-950/60 border border-rose-500/50 flex items-center justify-between gap-3">
-            <span class="text-xs text-rose-100">Clear every tab and poster? This cannot be undone.</span>
-            <div class="flex gap-2 shrink-0">
-              <button id="reset-cancel-btn" type="button" class="px-3 py-1 rounded-full text-xs bg-white/10 text-white">Cancel</button>
-              <button id="reset-confirm-btn" type="button" class="px-3 py-1 rounded-full text-xs bg-rose-600 text-white font-semibold">Yes, Reset</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Subtle Toast Notification -->
-  <div id="app-toast" class="hidden fixed bottom-6 right-6 z-50 glass-strong px-4 py-2.5 rounded-2xl text-xs font-medium text-white shadow-2xl border border-rose-500/30"></div>
+  <div class="toast" id="toast"></div>
 
   <script>
-    (function () {
-      'use strict';
+    const STORAGE_KEY = 'twenty4_watchlist_v2';
+    const TMDB_KEY_STORAGE = 'twenty4_tmdb_key';
+    const DEFAULT_TABS = ['Movies', 'Shows', 'Documentaries', 'Books'];
 
-      const STORAGE_KEY = 'cineglow_watchlist_v1';
+    let state = loadState();
+    let activeTab = state.tabs[0] || 'Movies';
+    let kbdCandidateTab = null;
+    let editingItemId = null;
+    let searchTimer = null;
 
-      const DEFAULT_TABS = [
-        { id: 'movies', name: 'Movies', items: [] },
-        { id: 'shows', name: 'Shows', items: [] },
-        { id: 'documentaries', name: 'Documentaries', items: [] },
-        { id: 'books', name: 'Books', items: [] }
-      ];
-
-      const DEFAULT_SETTINGS = {
-        uiVersion: 1,
-        quickJump: true,
-        showKeyHints: false,
-        gridSize: 'default',
-        glowIntensity: 'medium',
-        defaultSharpen: true,
-        defaultMatchTheme: false
-      };
-
-      // --- Bulletproof Legacy Data & Crop Normalizers ---
-      function clamp(val, min, max) {
-        return Math.min(max, Math.max(min, val));
-      }
-
-      // Fixes legacy zoom values (e.g. zoom: 1 or 1.4 multiplier vs zoom: 100 or 140 percentage, or corrupted 0.01)
-      function normalizeZoomPct(raw) {
-        const n = Number(raw);
-        if (!Number.isFinite(n) || n < 0.5) return 100;
-        if (n <= 10) return clamp(Math.round(n * 100), 100, 250);
-        return clamp(Math.round(n), 100, 250);
-      }
-
-      function normalizeCrop(item) {
-        const src = item.crop || item.posterCrop || item.adjust || {};
-        const rawZoom = src.zoom ?? src.scale ?? item.zoom ?? item.scale ?? 100;
-        const zoom = normalizeZoomPct(rawZoom);
-
-        const rawX = src.x ?? src.posX ?? src.offsetX ?? item.posX ?? item.x;
-        const rawY = src.y ?? src.posY ?? src.offsetY ?? item.posY ?? item.y;
-
-        const isLegacyMultiplier = Number.isFinite(Number(rawZoom)) && Number(rawZoom) > 0 && Number(rawZoom) <= 10;
-
-        let x = Number.isFinite(Number(rawX)) ? Number(rawX) : 50;
-        let y = Number.isFinite(Number(rawY)) ? Number(rawY) : 50;
-
-        // Legacy translate-based crops stored 0, 0 for centered or negative offsets (-20..20)
-        if (isLegacyMultiplier && x === 0 && y === 0) {
-          x = 50;
-          y = 50;
-        } else {
-          if (x < 0) x = 50 + x;
-          if (y < 0) y = 50 + y;
-        }
-
-        return {
-          zoom,
-          x: clamp(Math.round(x), 0, 100),
-          y: clamp(Math.round(y), 0, 100)
-        };
-      }
-
-      function normalizeItem(rawItem, settings) {
-        if (!rawItem || typeof rawItem !== 'object') return null;
-        const poster = rawItem.poster || rawItem.image || rawItem.img || rawItem.posterUrl || rawItem.thumbnail || rawItem.cover || '';
-        const title = String(rawItem.title || rawItem.name || 'Untitled').trim() || 'Untitled';
-        return {
-          id: rawItem.id || ('item_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36)),
-          title,
-          poster,
-          crop: normalizeCrop(rawItem),
-          sharpen: rawItem.sharpen !== undefined ? Boolean(rawItem.sharpen) : (rawItem.hdSharpen !== undefined ? Boolean(rawItem.hdSharpen) : Boolean(settings.defaultSharpen)),
-          matchTheme: rawItem.matchTheme !== undefined ? Boolean(rawItem.matchTheme) : (rawItem.themeGrade !== undefined ? Boolean(rawItem.themeGrade) : Boolean(settings.defaultMatchTheme)),
-          addedAt: rawItem.addedAt || Date.now()
-        };
-      }
-
-      function loadState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) {
-            return {
-              tabs: DEFAULT_TABS.map(t => ({ ...t, items: [] })),
-              settings: { ...DEFAULT_SETTINGS }
-            };
-          }
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
           const parsed = JSON.parse(raw);
-          const settings = { ...DEFAULT_SETTINGS, ...(parsed && parsed.settings ? parsed.settings : {}) };
-
-          let rawTabs = Array.isArray(parsed && parsed.tabs) ? parsed.tabs : DEFAULT_TABS.map(t => ({ ...t, items: [] }));
-          const tabs = rawTabs.map((t, idx) => ({
-            id: String(t.id || ('tab_' + idx + '_' + Date.now().toString(36))),
-            name: String(t.name || t.label || 'Tab').trim() || 'Tab',
-            items: Array.isArray(t.items) ? t.items.map(it => normalizeItem(it, settings)).filter(Boolean) : []
-          }));
-
-          // Also support legacy flat root-level `items` array if present
-          if (Array.isArray(parsed && parsed.items) && parsed.items.length > 0) {
-            parsed.items.forEach(rawIt => {
-              const targetId = rawIt.tabId || rawIt.category || rawIt.listId || (tabs[0] && tabs[0].id);
-              const tab = tabs.find(t => t.id === targetId || t.name.toLowerCase() === String(targetId).toLowerCase()) || tabs[0];
-              if (tab) {
-                const norm = normalizeItem(rawIt, settings);
-                if (norm && !tab.items.some(existing => existing.id === norm.id)) {
-                  tab.items.push(norm);
-                }
-              }
-            });
-          }
-
-          return { tabs, settings };
-        } catch (err) {
           return {
-            tabs: DEFAULT_TABS.map(t => ({ ...t, items: [] })),
-            settings: { ...DEFAULT_SETTINGS }
+            tabs: Array.isArray(parsed.tabs) && parsed.tabs.length ? parsed.tabs : [...DEFAULT_TABS],
+            items: Array.isArray(parsed.items) ? parsed.items : []
           };
         }
-      }
+      } catch (e) {}
+      return { tabs: [...DEFAULT_TABS], items: [] };
+    }
 
-      let state = loadState();
-      let currentView = 'home'; // 'home' | 'tab'
-      let activeTabId = state.tabs[0] ? state.tabs[0].id : null;
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
 
-      // Keyboard quick-jump state
-      let qjBuffer = '';
-      let qjSelectedTabId = null;
-      let qjResetTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2400);
+    }
 
-      // Search state
-      let searchDebounce = null;
-      let searchAbortCtrl = null;
-      let currentResults = [];
-
-      // Modal crop drag state
-      let modalCrop = { zoom: 100, x: 50, y: 50 };
-      let isDraggingCrop = false;
-      let dragStart = { x: 0, y: 0, cropX: 50, cropY: 50 };
-      let pendingDeleteTabId = null;
-
-      function saveState() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (err) {
-          showToast('Could not save to browser storage (storage may be full).');
-        }
-      }
-
-      // Persist normalized migration immediately so legacy zoom values stay repaired
-      saveState();
-
-      // --- DOM Helpers ---
-      const $ = (id) => document.getElementById(id);
-
-      let toastTimer = null;
-      function showToast(msg) {
-        const el = $('app-toast');
-        el.textContent = msg;
-        el.classList.remove('hidden');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
-      }
-
-      function escapeHtml(str) {
-        return String(str || '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      }
-
-      // --- Apply Global Settings ---
-      function applySettings() {
-        const s = state.settings;
-        document.body.setAttribute('data-ui-version', String(s.uiVersion || 1));
-        document.body.setAttribute('data-glow', s.glowIntensity || 'medium');
-
-        const grid = $('tab-grid');
-        grid.classList.remove('poster-grid-compact', 'poster-grid-default', 'poster-grid-large');
-        grid.classList.add('poster-grid-' + (s.gridSize || 'default'));
-      }
-
-      // --- Render Views ---
-      function renderTabsUI() {
-        const showHints = Boolean(state.settings.showKeyHints);
-
-        // Home tab pills (clean, no X button)
-        const homeTabsEl = $('home-tabs');
-        homeTabsEl.innerHTML = state.tabs.map(tab => {
-          const isKeySel = qjSelectedTabId === tab.id;
-          const hint = showHints ? `<span class="text-[10px] uppercase opacity-45 mr-1.5 font-mono">${escapeHtml(tab.name.charAt(0))}</span>` : '';
-          return `<button type="button" data-tab-id="${escapeHtml(tab.id)}" class="home-tab-pill tab-pill ${isKeySel ? 'key-selected' : ''} rounded-full px-4 py-2 text-sm font-medium">${hint}${escapeHtml(tab.name)}</button>`;
-        }).join('');
-
-        // Navbar tab pills (clean, no X button)
-        const navTabsEl = $('nav-tabs');
-        navTabsEl.innerHTML = state.tabs.map(tab => {
-          const isActive = currentView === 'tab' && activeTabId === tab.id;
-          const isKeySel = qjSelectedTabId === tab.id;
-          const hint = showHints ? `<span class="text-[10px] uppercase opacity-45 mr-1 font-mono">${escapeHtml(tab.name.charAt(0))}</span>` : '';
-          return `<button type="button" data-tab-id="${escapeHtml(tab.id)}" class="nav-tab-pill tab-pill ${isActive ? 'active' : ''} ${isKeySel ? 'key-selected' : ''} rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium whitespace-nowrap">${hint}${escapeHtml(tab.name)}</button>`;
-        }).join('');
-
-        // Home "+ Add to" dropdown menu
-        const menuEl = $('home-addto-menu');
-        menuEl.innerHTML = state.tabs.map(tab => `
-          <button type="button" data-addto-tab="${escapeHtml(tab.id)}"
-            class="home-addto-option w-full text-left px-3 py-2 rounded-xl text-xs sm:text-sm text-white/85 hover:text-white hover:bg-rose-600/25 transition flex items-center justify-between">
-            <span>${escapeHtml(tab.name)}</span>
-            <span class="text-[11px] text-white/40">${tab.items.length}</span>
-          </button>
-        `).join('');
-      }
-
-      function renderActiveTab() {
-        const tab = state.tabs.find(t => t.id === activeTabId) || state.tabs[0];
-        if (!tab) {
-          showHome();
-          return;
-        }
-        activeTabId = tab.id;
-        $('tab-title').textContent = tab.name;
-        $('tab-count').textContent = String(tab.items.length);
-
-        const grid = $('tab-grid');
-        const empty = $('tab-empty');
-
-        if (tab.items.length === 0) {
-          grid.innerHTML = '';
-          empty.classList.remove('hidden');
-          return;
-        }
-
-        empty.classList.add('hidden');
-        grid.innerHTML = tab.items.map(item => {
-          const crop = normalizeCrop(item);
-          const scale = (crop.zoom / 100).toFixed(3);
-          const filterClasses = [
-            'poster-img',
-            item.sharpen ? 'poster-sharpen' : '',
-            item.matchTheme ? 'poster-theme-grade' : ''
-          ].filter(Boolean).join(' ');
-
-          const imgMarkup = item.poster
-            ? `<img src="${escapeHtml(item.poster)}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"
-                class="${filterClasses}"
-                style="object-position:${crop.x}% ${crop.y}%;transform:scale(${scale});transform-origin:${crop.x}% ${crop.y}%;"
-                onerror="this.style.display='none';" />`
-            : '';
-
-          return `
-            <article class="poster-card" data-item-id="${escapeHtml(item.id)}">
-              ${imgMarkup}
-              <div class="poster-scrim"></div>
-              <button type="button" class="poster-remove-btn" data-remove-item="${escapeHtml(item.id)}" aria-label="Remove ${escapeHtml(item.title)}" title="Remove">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-              <div class="absolute bottom-3 left-3.5 right-3.5 pointer-events-none">
-                <h3 class="text-sm font-bold text-white leading-snug line-clamp-2 drop-shadow">${escapeHtml(item.title)}</h3>
-              </div>
-            </article>
-          `;
-        }).join('');
-      }
-
-      function showHome() {
-        currentView = 'home';
-        $('view-tab').classList.add('hidden');
-        $('view-home').classList.remove('hidden');
-        clearQuickJump();
-        renderTabsUI();
-      }
-
-      function openTab(tabId) {
-        const exists = state.tabs.some(t => t.id === tabId);
-        if (!exists) return;
-        activeTabId = tabId;
-        currentView = 'tab';
-        $('view-home').classList.add('hidden');
-        $('view-tab').classList.remove('hidden');
-        $('home-results').classList.add('hidden');
-        $('home-addto-menu').classList.add('hidden');
-        clearQuickJump();
-        renderTabsUI();
-        renderActiveTab();
-      }
-
-      // --- Keyboard Quick-Jump Navigation ---
-      function clearQuickJump() {
-        qjBuffer = '';
-        qjSelectedTabId = null;
-        clearTimeout(qjResetTimer);
-        const toast = $('quick-jump-toast');
-        toast.textContent = '';
-        toast.classList.add('hidden');
-        renderTabsUI();
-      }
-
-      function showQuickJumpIndicator(tab) {
-        const toast = $('quick-jump-toast');
-        toast.textContent = `${tab.name} · Press Enter ↵`;
-        toast.classList.remove('hidden');
-      }
-
-      function isAnyModalOpen() {
-        return !$('poster-modal').classList.contains('hidden')
-          || !$('new-tab-modal').classList.contains('hidden')
-          || !$('settings-modal').classList.contains('hidden');
-      }
-
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-          if (!$('poster-modal').classList.contains('hidden')) { closePosterModal(); return; }
-          if (!$('new-tab-modal').classList.contains('hidden')) { closeNewTabModal(); return; }
-          if (!$('settings-modal').classList.contains('hidden')) { closeSettingsModal(); return; }
-          $('home-results').classList.add('hidden');
-          $('home-addto-menu').classList.add('hidden');
-          if (qjSelectedTabId) { clearQuickJump(); return; }
-          if (document.activeElement && document.activeElement.tagName === 'INPUT') {
-            document.activeElement.blur();
-          }
-          return;
-        }
-
-        if (isAnyModalOpen()) return;
-
-        const tag = document.activeElement ? document.activeElement.tagName : '';
-        const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (document.activeElement && document.activeElement.isContentEditable);
-        if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
-
-        if (e.key === '/') {
-          e.preventDefault();
-          if (currentView !== 'home') showHome();
-          $('home-search-input').focus();
-          return;
-        }
-
-        if (!state.settings.quickJump || state.tabs.length === 0) return;
-
-        if (e.key === 'Enter' && qjSelectedTabId) {
-          e.preventDefault();
-          openTab(qjSelectedTabId);
-          return;
-        }
-
-        if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && state.tabs.length > 0) {
-          e.preventDefault();
-          const curIdx = state.tabs.findIndex(t => t.id === (qjSelectedTabId || (currentView === 'tab' ? activeTabId : null)));
-          const delta = e.key === 'ArrowRight' ? 1 : -1;
-          const nextIdx = curIdx === -1
-            ? (delta > 0 ? 0 : state.tabs.length - 1)
-            : (curIdx + delta + state.tabs.length) % state.tabs.length;
-          qjSelectedTabId = state.tabs[nextIdx].id;
-          qjBuffer = '';
-          renderTabsUI();
-          showQuickJumpIndicator(state.tabs[nextIdx]);
-          clearTimeout(qjResetTimer);
-          qjResetTimer = setTimeout(clearQuickJump, 4500);
-          return;
-        }
-
-        if (e.key.length === 1 && /^[a-z0-9]$/i.test(e.key)) {
-          const ch = e.key.toLowerCase();
-          clearTimeout(qjResetTimer);
-
-          // If user repeats the same single starting letter, cycle through tabs starting with that letter
-          const singleMatches = state.tabs.filter(t => t.name.toLowerCase().startsWith(ch));
-          if (qjBuffer.length === 1 && qjBuffer === ch && singleMatches.length > 1) {
-            const idx = singleMatches.findIndex(t => t.id === qjSelectedTabId);
-            const next = singleMatches[(idx + 1) % singleMatches.length];
-            qjSelectedTabId = next.id;
-            renderTabsUI();
-            showQuickJumpIndicator(next);
-            qjResetTimer = setTimeout(clearQuickJump, 4500);
-            return;
-          }
-
-          const candidateBuffer = qjBuffer + ch;
-          let match = state.tabs.find(t => t.name.toLowerCase().startsWith(candidateBuffer));
-          if (match) {
-            qjBuffer = candidateBuffer;
-          } else {
-            match = state.tabs.find(t => t.name.toLowerCase().startsWith(ch));
-            qjBuffer = match ? ch : '';
-          }
-
-          if (match) {
-            qjSelectedTabId = match.id;
-            renderTabsUI();
-            showQuickJumpIndicator(match);
-            qjResetTimer = setTimeout(clearQuickJump, 4500);
-          }
-        }
+    /* Render Tabs */
+    function renderTabs() {
+      const bar = document.getElementById('tabsBar');
+      bar.innerHTML = '';
+      state.tabs.forEach(tab => {
+        const btn = document.createElement('button');
+        btn.className = 'tab-btn' + (tab === activeTab ? ' active' : '') + (tab === kbdCandidateTab ? ' kbd-focus' : '');
+        btn.textContent = tab;
+        btn.onclick = () => {
+          activeTab = tab;
+          kbdCandidateTab = null;
+          renderTabs();
+          renderGrid();
+        };
+        bar.appendChild(btn);
       });
+    }
 
-      // --- HD CDN URL Upgrader ---
-      function upgradePosterUrl(url) {
-        if (!url) return '';
-        let u = url.trim();
-        // iTunes / Apple Music / Apple TV
-        if (u.includes('mzstatic.com')) {
-          u = u.replace(/\/\d+x\d+bb(-\d+)?\.(jpg|jpeg|png|webp)/i, '/1200x1200bb.$2');
-        }
-        // TMDB
-        if (u.includes('image.tmdb.org/t/p/')) {
-          u = u.replace(/\/t\/p\/w\d+\//i, '/t/p/original/');
-        }
-        // IMDb / Amazon Media
-        if (u.includes('media-amazon.com/images/') || u.includes('imdb.com')) {
-          u = u.replace(/\._V1_[^.]+\.(jpg|jpeg|png|webp)/i, '._V1_.$1');
-        }
-        // Google Books
-        if (u.includes('books.google.com/books/content')) {
-          u = u.replace(/^http:\/\//i, 'https://').replace(/zoom=\d/i, 'zoom=3').replace(/&edge=curl/gi, '');
-        }
-        // Open Library
-        if (u.includes('covers.openlibrary.org')) {
-          u = u.replace(/-[SM]\.jpg/i, '-L.jpg');
-        }
-        return u;
+    /* Render Grid */
+    function renderGrid() {
+      const grid = document.getElementById('watchlistGrid');
+      const empty = document.getElementById('emptyState');
+      const filtered = state.items.filter(i => i.tab === activeTab);
+
+      grid.innerHTML = '';
+      if (!filtered.length) {
+        empty.style.display = 'block';
+        return;
       }
+      empty.style.display = 'none';
 
-      // --- 7-Source Live Search (with Poster Thumbnails) ---
-      function inferTitleFromUrl(input) {
-        try {
-          const parsed = new URL(input.trim());
-          const q = parsed.searchParams.get('q') || parsed.searchParams.get('query') || parsed.searchParams.get('title');
-          if (q) return decodeURIComponent(q).replace(/\+/g, ' ').trim();
-          const parts = parsed.pathname.split('/').filter(Boolean);
-          const last = parts[parts.length - 1] || parsed.hostname;
-          if (/^[a-zA-Z0-9_-]{6,16}$/.test(last) && parsed.hostname.includes('share.google')) {
-            return '';
-          }
-          return decodeURIComponent(last).replace(/[-_]+/g, ' ').replace(/\.(html|php)$/i, '').trim();
-        } catch {
-          return '';
-        }
-      }
+      filtered.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        const posY = item.posY ?? 50;
+        const zoom = item.zoom ?? 1;
 
-      function scoreRelevance(title, query) {
-        const t = title.toLowerCase();
-        const q = query.toLowerCase().trim();
-        if (t === q) return 100;
-        if (t.startsWith(q)) return 82;
-        if (t.includes(q)) return 62;
-        const words = q.split(/\s+/).filter(Boolean);
-        let hits = 0;
-        words.forEach(w => { if (t.includes(w)) hits++; });
-        return words.length ? Math.round((hits / words.length) * 50) : 0;
-      }
-
-      async function searchAllSources(rawQuery) {
-        const query = rawQuery.trim();
-        if (!query) return [];
-
-        if (searchAbortCtrl) searchAbortCtrl.abort();
-        searchAbortCtrl = new AbortController();
-        const signal = searchAbortCtrl.signal;
-
-        const enc = encodeURIComponent(query);
-        const safeJson = (url) => fetch(url, { signal }).then(r => r.ok ? r.json() : null).catch(() => null);
-
-        const [
-          itunesMovies,
-          itunesTv,
-          tvmaze,
-          jikan,
-          wiki,
-          gbooks,
-          openLib
-        ] = await Promise.all([
-          safeJson(`https://itunes.apple.com/search?term=${enc}&media=movie&limit=6`),
-          safeJson(`https://itunes.apple.com/search?term=${enc}&media=tvShow&limit=5`),
-          safeJson(`https://api.tvmaze.com/search/shows?q=${enc}`),
-          safeJson(`https://api.jikan.moe/v4/anime?q=${enc}&limit=5`),
-          safeJson(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${enc}&gsrlimit=6&prop=pageimages|description&pithumbsize=320&format=json&origin=*`),
-          safeJson(`https://www.googleapis.com/books/v1/volumes?q=${enc}&maxResults=5`),
-          safeJson(`https://openlibrary.org/search.json?q=${enc}&limit=5`)
-        ]);
-
-        const items = [];
-
-        if (itunesMovies && Array.isArray(itunesMovies.results)) {
-          itunesMovies.results.forEach(r => {
-            if (!r.trackName) return;
-            items.push({
-              title: r.trackName,
-              year: r.releaseDate ? r.releaseDate.slice(0, 4) : '',
-              kind: 'Movie',
-              thumb: r.artworkUrl100 ? upgradePosterUrl(r.artworkUrl100) : '',
-              source: 'iTunes'
-            });
-          });
-        }
-
-        if (itunesTv && Array.isArray(itunesTv.results)) {
-          itunesTv.results.forEach(r => {
-            const name = r.collectionName || r.trackName;
-            if (!name) return;
-            items.push({
-              title: name.replace(/,\s*Season\s*\d+$/i, '').trim(),
-              year: r.releaseDate ? r.releaseDate.slice(0, 4) : '',
-              kind: 'Show',
-              thumb: r.artworkUrl100 ? upgradePosterUrl(r.artworkUrl100) : '',
-              source: 'iTunes TV'
-            });
-          });
-        }
-
-        if (Array.isArray(tvmaze)) {
-          tvmaze.slice(0, 5).forEach(r => {
-            if (!r.show || !r.show.name) return;
-            items.push({
-              title: r.show.name,
-              year: r.show.premiered ? r.show.premiered.slice(0, 4) : '',
-              kind: (r.show.type === 'Documentary' || (r.show.genres || []).includes('Documentary')) ? 'Documentary' : 'Show',
-              thumb: r.show.image ? (r.show.image.original || r.show.image.medium || '') : '',
-              source: 'TVMaze'
-            });
-          });
-        }
-
-        if (jikan && Array.isArray(jikan.data)) {
-          jikan.data.forEach(r => {
-            const name = r.title_english || r.title;
-            if (!name) return;
-            items.push({
-              title: name,
-              year: r.year ? String(r.year) : '',
-              kind: 'Anime',
-              thumb: r.images && r.images.jpg ? (r.images.jpg.large_image_url || r.images.jpg.image_url || '') : '',
-              source: 'Jikan'
-            });
-          });
-        }
-
-        if (wiki && wiki.query && wiki.query.pages) {
-          Object.values(wiki.query.pages).forEach(p => {
-            if (!p.title) return;
-            const desc = (p.description || '').toLowerCase();
-            let kind = 'Title';
-            if (desc.includes('documentary')) kind = 'Documentary';
-            else if (desc.includes('film') || desc.includes('movie')) kind = 'Movie';
-            else if (desc.includes('series') || desc.includes('television')) kind = 'Show';
-            else if (desc.includes('book') || desc.includes('novel')) kind = 'Book';
-            items.push({
-              title: p.title.replace(/\s*\((film|TV series|book|novel|documentary|miniseries|\d{4} film)\)$/i, '').trim(),
-              year: '',
-              kind,
-              thumb: p.thumbnail && p.thumbnail.source ? p.thumbnail.source : '',
-              source: 'Wikipedia'
-            });
-          });
-        }
-
-        if (gbooks && Array.isArray(gbooks.items)) {
-          gbooks.items.forEach(b => {
-            const info = b.volumeInfo;
-            if (!info || !info.title) return;
-            const thumb = info.imageLinks ? upgradePosterUrl(info.imageLinks.thumbnail || info.imageLinks.smallThumbnail || '') : '';
-            items.push({
-              title: info.title,
-              year: info.publishedDate ? info.publishedDate.slice(0, 4) : '',
-              kind: 'Book',
-              thumb,
-              source: 'Google Books'
-            });
-          });
-        }
-
-        if (openLib && Array.isArray(openLib.docs)) {
-          openLib.docs.forEach(d => {
-            if (!d.title) return;
-            items.push({
-              title: d.title,
-              year: d.first_publish_year ? String(d.first_publish_year) : '',
-              kind: 'Book',
-              thumb: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : '',
-              source: 'Open Library'
-            });
-          });
-        }
-
-        // Deduplicate by normalized title + kind, preferring entries with thumbnails
-        const map = new Map();
-        items.forEach(it => {
-          const key = it.title.toLowerCase().replace(/[^a-z0-9]/g, '') + '|' + it.kind;
-          const prev = map.get(key);
-          if (!prev || (!prev.thumb && it.thumb)) {
-            map.set(key, it);
-          }
-        });
-
-        return Array.from(map.values())
-          .map(it => ({ ...it, _score: scoreRelevance(it.title, query) + (it.thumb ? 12 : 0) }))
-          .sort((a, b) => b._score - a._score)
-          .slice(0, 12);
-      }
-
-      function renderSearchResults(query, results, isLoading) {
-        const container = $('home-results');
-        if (!query.trim()) {
-          container.classList.add('hidden');
-          container.innerHTML = '';
-          return;
-        }
-        container.classList.remove('hidden');
-
-        if (isLoading) {
-          container.innerHTML = `<div class="px-4 py-4 text-xs text-white/50">Searching across 7 sources...</div>`;
-          return;
-        }
-
-        const isUrl = /^https?:\/\//i.test(query.trim());
-        const suggestedTitle = isUrl ? (inferTitleFromUrl(query) || '') : query.trim();
-
-        let html = '';
-        if (results.length > 0) {
-          html += results.map((r, idx) => {
-            const thumbHtml = r.thumb
-              ? `<img src="${escapeHtml(r.thumb)}" alt="" referrerpolicy="no-referrer" class="w-10 h-14 object-cover rounded-lg bg-white/5 shrink-0" onerror="this.style.visibility='hidden'" />`
-              : `<div class="w-10 h-14 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-[10px] text-white/30 shrink-0">24</div>`;
-            return `
-              <div class="px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-white/[0.04] transition">
-                <div class="flex items-center gap-3 min-w-0">
-                  ${thumbHtml}
-                  <div class="min-w-0">
-                    <div class="text-sm font-semibold text-white truncate">${escapeHtml(r.title)}</div>
-                    <div class="text-[11px] text-white/45 flex items-center gap-1.5">
-                      <span>${escapeHtml(r.kind)}</span>
-                      ${r.year ? `<span>&middot;</span><span>${escapeHtml(r.year)}</span>` : ''}
-                      <span>&middot;</span>
-                      <span>${escapeHtml(r.source)}</span>
-                    </div>
-                  </div>
-                </div>
-                <div class="relative shrink-0">
-                  <button type="button" data-res-idx="${idx}" class="res-add-btn px-3 py-1.5 rounded-full bg-rose-600/25 hover:bg-rose-600 border border-rose-500/40 text-xs font-semibold text-rose-100 hover:text-white transition">
-                    + Add to
-                  </button>
-                </div>
-              </div>
-            `;
-          }).join('');
-        } else {
-          html += `<div class="px-4 py-3.5 text-xs text-white/55">No direct match found. Add <span class="text-white font-semibold">"${escapeHtml(suggestedTitle || query)}"</span> manually or search Google.</div>`;
-        }
-
-        const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(query.trim())}`;
-        html += `
-          <div class="px-3.5 py-2.5 bg-white/[0.02] flex flex-wrap items-center justify-between gap-2">
-            <button type="button" id="res-manual-add-btn" class="text-xs font-semibold text-rose-300 hover:text-rose-200 transition">
-              + Add "${escapeHtml(suggestedTitle || 'Custom Title')}" with HD poster
-            </button>
-            <a href="${googleUrl}" target="_blank" rel="noopener noreferrer" class="text-xs text-white/55 hover:text-white transition">
-              Search on Google &rarr;
-            </a>
+        card.innerHTML = `
+          <div class="poster-box">
+            ${item.poster
+              ? `<img src="${escapeAttr(item.poster)}" alt="${escapeAttr(item.title)}" loading="lazy" style="object-position: 50% ${posY}%; transform: scale(${zoom});" onerror="this.parentElement.innerHTML='<div class=\'poster-fallback\'>${escapeAttr(item.title)}</div>'" />`
+              : `<div class="poster-fallback">${escapeHtml(item.title)}</div>`}
+            <div class="card-actions">
+              <button class="mini-btn" title="Edit Poster / Crop" data-edit="${item.id}">✎</button>
+              <button class="mini-btn" title="Remove" data-del="${item.id}">&times;</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="card-title">${escapeHtml(item.title)}</div>
+            ${item.year ? `<div class="card-year">${escapeHtml(item.year)}</div>` : ''}
           </div>
         `;
-
-        container.innerHTML = html;
-
-        const manualBtn = $('res-manual-add-btn');
-        if (manualBtn) {
-          manualBtn.addEventListener('click', () => {
-            openPosterModal({ title: suggestedTitle, tabId: activeTabId || (state.tabs[0] && state.tabs[0].id) });
-          });
-        }
-      }
-
-      // --- Poster Modal & Crop/Adjust Logic ---
-      function updateGoogleImagesLinks(title) {
-        const clean = (title || '').trim();
-        const exactUrl = `https://www.google.com/search?tbm=isch&tbs=isz:l&q=${encodeURIComponent(clean)}`;
-        $('google-images-exact-link').href = exactUrl;
-
-        document.querySelectorAll('#google-suffix-chips a').forEach(a => {
-          const suffix = a.getAttribute('data-suffix') || '';
-          const q = clean ? `${clean} ${suffix}` : suffix;
-          a.href = `https://www.google.com/search?tbm=isch&tbs=isz:l&q=${encodeURIComponent(q)}`;
-        });
-      }
-
-      function applyPreviewCrop() {
-        const img = $('crop-preview-img');
-        const scale = (modalCrop.zoom / 100).toFixed(3);
-        img.style.objectPosition = `${modalCrop.x}% ${modalCrop.y}%`;
-        img.style.transform = `scale(${scale})`;
-        img.style.transformOrigin = `${modalCrop.x}% ${modalCrop.y}%`;
-
-        $('crop-zoom').value = String(modalCrop.zoom);
-        $('crop-x').value = String(modalCrop.x);
-        $('crop-y').value = String(modalCrop.y);
-        $('crop-zoom-val').textContent = `${modalCrop.zoom}%`;
-        $('crop-x-val').textContent = `${modalCrop.x}%`;
-        $('crop-y-val').textContent = `${modalCrop.y}%`;
-
-        const sharpen = $('item-sharpen-toggle').checked;
-        const theme = $('item-theme-toggle').checked;
-        img.classList.toggle('poster-sharpen', sharpen);
-        img.classList.toggle('poster-theme-grade', theme);
-      }
-
-      function loadPreviewImage(rawUrl) {
-        const img = $('crop-preview-img');
-        const placeholder = $('crop-preview-placeholder');
-        const badge = $('crop-res-badge');
-        const warn = $('poster-warning');
-
-        warn.classList.add('hidden');
-        warn.textContent = '';
-
-        const upgraded = upgradePosterUrl(rawUrl);
-        if (!upgraded) {
-          img.src = '';
-          img.classList.add('hidden');
-          placeholder.classList.remove('hidden');
-          badge.classList.add('hidden');
-          return;
-        }
-
-        img.onload = () => {
-          img.classList.remove('hidden');
-          placeholder.classList.add('hidden');
-          const w = img.naturalWidth || 0;
-          const h = img.naturalHeight || 0;
-          if (w && h) {
-            badge.textContent = `${w}×${h}`;
-            badge.classList.remove('hidden');
-            if (w < 400 || h < 400) {
-              warn.textContent = `Low resolution (${w}×${h}). Tip: open the full image in Google Images before copying its link for crisp HD quality.`;
-              warn.classList.remove('hidden');
-            }
-          }
-          applyPreviewCrop();
-        };
-
-        img.onerror = () => {
-          img.classList.add('hidden');
-          placeholder.classList.remove('hidden');
-          badge.classList.add('hidden');
-          warn.textContent = 'Could not load that image URL. Try copying the direct image address or uploading the file.';
-          warn.classList.remove('hidden');
-        };
-
-        img.src = upgraded;
-      }
-
-      function openPosterModal({ title = '', tabId = null, poster = '' } = {}) {
-        $('home-results').classList.add('hidden');
-        $('home-addto-menu').classList.add('hidden');
-
-        const select = $('item-tab-select');
-        select.innerHTML = state.tabs.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('');
-        const targetTabId = (tabId && state.tabs.some(t => t.id === tabId)) ? tabId : (activeTabId || (state.tabs[0] && state.tabs[0].id));
-        if (targetTabId) select.value = targetTabId;
-
-        $('item-title-input').value = title;
-        $('crop-preview-title').textContent = title || 'Poster Preview';
-        $('poster-modal-sub').textContent = title ? `Configure HD poster and crop for "${title}"` : 'Enter a title, grab an HD poster, and adjust crop';
-
-        modalCrop = { zoom: 100, x: 50, y: 50 };
-        $('item-sharpen-toggle').checked = Boolean(state.settings.defaultSharpen);
-        $('item-theme-toggle').checked = Boolean(state.settings.defaultMatchTheme);
-
-        const upgraded = upgradePosterUrl(poster);
-        $('item-poster-input').value = upgraded;
-        updateGoogleImagesLinks(title);
-        applyPreviewCrop();
-        loadPreviewImage(upgraded);
-
-        $('poster-modal').classList.remove('hidden');
-        if (!title) {
-          setTimeout(() => $('item-title-input').focus(), 40);
-        } else {
-          setTimeout(() => $('item-poster-input').focus(), 40);
-        }
-      }
-
-      function closePosterModal() {
-        $('poster-modal').classList.add('hidden');
-      }
-
-      // Interactive drag-to-reposition on preview poster
-      const previewBox = $('crop-preview-box');
-      previewBox.addEventListener('pointerdown', (e) => {
-        if ($('crop-preview-img').classList.contains('hidden')) return;
-        isDraggingCrop = true;
-        previewBox.setPointerCapture(e.pointerId);
-        dragStart = { x: e.clientX, y: e.clientY, cropX: modalCrop.x, cropY: modalCrop.y };
-      });
-      previewBox.addEventListener('pointermove', (e) => {
-        if (!isDraggingCrop) return;
-        const rect = previewBox.getBoundingClientRect();
-        const dx = ((e.clientX - dragStart.x) / rect.width) * 100;
-        const dy = ((e.clientY - dragStart.y) / rect.height) * 100;
-        modalCrop.x = clamp(Math.round(dragStart.cropX - dx), 0, 100);
-        modalCrop.y = clamp(Math.round(dragStart.cropY - dy), 0, 100);
-        applyPreviewCrop();
-      });
-      previewBox.addEventListener('pointerup', (e) => {
-        if (!isDraggingCrop) return;
-        isDraggingCrop = false;
-        try { previewBox.releasePointerCapture(e.pointerId); } catch {}
+        grid.appendChild(card);
       });
 
-      // --- New Tab Modal ---
-      function openNewTabModal() {
-        $('new-tab-name-input').value = '';
-        $('new-tab-modal').classList.remove('hidden');
-        setTimeout(() => $('new-tab-name-input').focus(), 40);
-      }
-
-      function closeNewTabModal() {
-        $('new-tab-modal').classList.add('hidden');
-      }
-
-      function createTab(name) {
-        const clean = name.trim();
-        if (!clean) return false;
-        const id = 'tab_' + clean.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + Date.now().toString(36);
-        state.tabs.push({ id, name: clean, items: [] });
-        saveState();
-        renderTabsUI();
-        return id;
-      }
-
-      // --- Settings Modal ---
-      function renderSettingsModal() {
-        // Tabs list
-        const listEl = $('settings-tabs-list');
-        listEl.innerHTML = state.tabs.map((tab, idx) => `
-          <div class="p-3 rounded-2xl bg-white/[0.03] border border-white/8 flex items-center gap-2">
-            <input type="text" data-rename-tab="${escapeHtml(tab.id)}" value="${escapeHtml(tab.name)}"
-              class="settings-rename-input flex-1 bg-transparent border border-transparent hover:border-white/10 focus:border-rose-500/60 focus:bg-white/5 rounded-lg px-2.5 py-1 text-sm text-white focus:outline-none" />
-            <span class="text-[11px] text-white/40 px-1.5">${tab.items.length}</span>
-            <button type="button" data-move-up="${escapeHtml(tab.id)}" ${idx === 0 ? 'disabled' : ''}
-              class="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/12 disabled:opacity-25 flex items-center justify-center text-white/75" title="Move up">&uarr;</button>
-            <button type="button" data-move-down="${escapeHtml(tab.id)}" ${idx === state.tabs.length - 1 ? 'disabled' : ''}
-              class="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/12 disabled:opacity-25 flex items-center justify-center text-white/75" title="Move down">&darr;</button>
-            ${pendingDeleteTabId === tab.id
-              ? `<button type="button" data-confirm-del="${escapeHtml(tab.id)}" class="px-2.5 py-1 rounded-lg bg-rose-600 text-[11px] font-semibold text-white">Confirm</button>
-                 <button type="button" data-cancel-del="${escapeHtml(tab.id)}" class="px-2 py-1 rounded-lg bg-white/10 text-[11px] text-white/80">No</button>`
-              : `<button type="button" data-del-tab="${escapeHtml(tab.id)}" ${state.tabs.length <= 1 ? 'disabled' : ''}
-                   class="w-7 h-7 rounded-lg bg-white/5 hover:bg-rose-600/80 disabled:opacity-25 flex items-center justify-center text-white/70 hover:text-white" title="Delete tab">&times;</button>`
-            }
-          </div>
-        `).join('');
-
-        // Versions buttons
-        document.querySelectorAll('.version-btn').forEach(btn => {
-          const v = Number(btn.getAttribute('data-version'));
-          const isActive = Number(state.settings.uiVersion || 1) === v;
-          btn.className = `version-btn text-left p-4 rounded-2xl border transition ${isActive
-            ? 'bg-rose-600/20 border-rose-500/70 shadow-lg shadow-rose-950/40'
-            : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.06]'}`;
-          const badge = btn.querySelector('.version-badge');
-          if (badge) {
-            badge.textContent = isActive ? 'Active' : 'Slot';
-            badge.className = `version-badge text-[10px] font-semibold px-2 py-0.5 rounded-full ${isActive
-              ? 'bg-rose-600 text-white'
-              : 'bg-white/10 text-white/55'}`;
-          }
-        });
-
-        // Keyboard & Appearance controls
-        $('setting-quick-jump').checked = Boolean(state.settings.quickJump);
-        $('setting-key-hints').checked = Boolean(state.settings.showKeyHints);
-        $('setting-grid-size').value = state.settings.gridSize || 'default';
-        $('setting-glow-intensity').value = state.settings.glowIntensity || 'medium';
-        $('setting-default-sharpen').checked = Boolean(state.settings.defaultSharpen);
-        $('setting-default-theme').checked = Boolean(state.settings.defaultMatchTheme);
-      }
-
-      function openSettingsModal() {
-        pendingDeleteTabId = null;
-        $('reset-confirm-bar').classList.add('hidden');
-        renderSettingsModal();
-        $('settings-modal').classList.remove('hidden');
-      }
-
-      function closeSettingsModal() {
-        pendingDeleteTabId = null;
-        $('settings-modal').classList.add('hidden');
-      }
-
-      // Download clean index.html
-      function downloadIndexHtml() {
-        const clone = document.documentElement.cloneNode(true);
-        const clearIds = ['home-tabs', 'nav-tabs', 'home-addto-menu', 'home-results', 'tab-grid', 'settings-tabs-list'];
-        clearIds.forEach(id => {
-          const node = clone.querySelector('#' + id);
-          if (node) node.innerHTML = '';
-        });
-        ['poster-modal', 'new-tab-modal', 'settings-modal', 'home-results', 'home-addto-menu', 'quick-jump-toast', 'app-toast', 'reset-confirm-bar', 'view-tab'].forEach(id => {
-          const node = clone.querySelector('#' + id);
-          if (node) node.classList.add('hidden');
-        });
-        const homeNode = clone.querySelector('#view-home');
-        if (homeNode) homeNode.classList.remove('hidden');
-
-        const html = '<!DOCTYPE html>\n' + clone.outerHTML;
-        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'index.html';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast('Downloaded index.html');
-      }
-
-      // --- Event Wiring ---
-      $('home-settings-btn').addEventListener('click', openSettingsModal);
-      $('nav-settings-btn').addEventListener('click', openSettingsModal);
-      $('settings-close-btn').addEventListener('click', closeSettingsModal);
-      $('nav-home-btn').addEventListener('click', showHome);
-      $('nav-new-tab-btn').addEventListener('click', openNewTabModal);
-      $('tab-add-btn').addEventListener('click', () => openPosterModal({ tabId: activeTabId }));
-
-      // Tab pill clicks (delegated)
-      $('home-tabs').addEventListener('click', (e) => {
-        const btn = e.target.closest('.home-tab-pill');
-        if (btn) openTab(btn.getAttribute('data-tab-id'));
-      });
-      $('nav-tabs').addEventListener('click', (e) => {
-        const btn = e.target.closest('.nav-tab-pill');
-        if (btn) openTab(btn.getAttribute('data-tab-id'));
-      });
-
-      // Home "+ Add to" dropdown
-      $('home-addto-btn').addEventListener('click', (e) => {
-        e.stopPropagation();
-        $('home-addto-menu').classList.toggle('hidden');
-      });
-      $('home-addto-menu').addEventListener('click', (e) => {
-        const opt = e.target.closest('.home-addto-option');
-        if (!opt) return;
-        const tabId = opt.getAttribute('data-addto-tab');
-        const raw = $('home-search-input').value.trim();
-        const title = /^https?:\/\//i.test(raw) ? inferTitleFromUrl(raw) : raw;
-        openPosterModal({ title, tabId });
-      });
-
-      document.addEventListener('click', (e) => {
-        if (!e.target.closest('#home-addto-btn') && !e.target.closest('#home-addto-menu')) {
-          $('home-addto-menu').classList.add('hidden');
-        }
-      });
-
-      // Home Search Input
-      $('home-search-input').addEventListener('input', (e) => {
-        const val = e.target.value;
-        $('home-search-clear').classList.toggle('hidden', !val.length);
-        clearTimeout(searchDebounce);
-        if (!val.trim()) {
-          currentResults = [];
-          renderSearchResults('', [], false);
-          return;
-        }
-        renderSearchResults(val, [], true);
-        searchDebounce = setTimeout(async () => {
-          const results = await searchAllSources(val);
-          currentResults = results;
-          renderSearchResults(val, results, false);
-        }, 280);
-      });
-
-      $('home-search-clear').addEventListener('click', () => {
-        $('home-search-input').value = '';
-        $('home-search-clear').classList.add('hidden');
-        currentResults = [];
-        renderSearchResults('', [], false);
-        $('home-search-input').focus();
-      });
-
-      // Search Result "+ Add to" click -> opens poster modal directly with smart default tab
-      $('home-results').addEventListener('click', (e) => {
-        const btn = e.target.closest('.res-add-btn');
-        if (!btn) return;
-        const idx = Number(btn.getAttribute('data-res-idx'));
-        const item = currentResults[idx];
-        if (!item) return;
-
-        // Guess best matching tab by kind
-        const kindMap = { Movie: 'movies', Show: 'shows', Documentary: 'documentaries', Book: 'books', Anime: 'anime' };
-        const guess = kindMap[item.kind] || '';
-        const matchedTab = state.tabs.find(t => t.id === guess || t.name.toLowerCase().includes(item.kind.toLowerCase())) || state.tabs[0];
-        openPosterModal({
-          title: item.title,
-          tabId: matchedTab ? matchedTab.id : null,
-          poster: item.thumb || ''
-        });
-      });
-
-      // Remove item from tab grid
-      $('tab-grid').addEventListener('click', (e) => {
-        const btn = e.target.closest('.poster-remove-btn');
-        if (!btn) return;
-        const itemId = btn.getAttribute('data-remove-item');
-        const tab = state.tabs.find(t => t.id === activeTabId);
-        if (!tab) return;
-        tab.items = tab.items.filter(it => it.id !== itemId);
-        saveState();
-        renderActiveTab();
-        renderTabsUI();
-      });
-
-      // Poster Modal Controls
-      $('poster-modal-close').addEventListener('click', closePosterModal);
-      $('poster-cancel-btn').addEventListener('click', closePosterModal);
-      $('poster-modal').addEventListener('click', (e) => {
-        if (e.target === $('poster-modal')) closePosterModal();
-      });
-
-      $('item-title-input').addEventListener('input', (e) => {
-        const val = e.target.value.trim();
-        $('crop-preview-title').textContent = val || 'Poster Preview';
-        updateGoogleImagesLinks(val);
-      });
-
-      $('item-poster-input').addEventListener('input', (e) => {
-        loadPreviewImage(e.target.value);
-      });
-
-      $('item-poster-file').addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          const dataUrl = String(reader.result || '');
-          $('item-poster-input').value = dataUrl;
-          loadPreviewImage(dataUrl);
-        };
-        reader.readAsDataURL(file);
-        e.target.value = '';
-      });
-
-      $('crop-zoom').addEventListener('input', (e) => {
-        modalCrop.zoom = normalizeZoomPct(e.target.value);
-        applyPreviewCrop();
-      });
-      $('crop-x').addEventListener('input', (e) => {
-        modalCrop.x = clamp(Number(e.target.value) || 50, 0, 100);
-        applyPreviewCrop();
-      });
-      $('crop-y').addEventListener('input', (e) => {
-        modalCrop.y = clamp(Number(e.target.value) || 50, 0, 100);
-        applyPreviewCrop();
-      });
-      $('crop-reset-btn').addEventListener('click', () => {
-        modalCrop = { zoom: 100, x: 50, y: 50 };
-        applyPreviewCrop();
-      });
-      $('item-sharpen-toggle').addEventListener('change', applyPreviewCrop);
-      $('item-theme-toggle').addEventListener('change', applyPreviewCrop);
-
-      $('poster-save-btn').addEventListener('click', () => {
-        const title = $('item-title-input').value.trim();
-        if (!title) {
-          showToast('Please enter a title.');
-          $('item-title-input').focus();
-          return;
-        }
-        const tabId = $('item-tab-select').value;
-        const tab = state.tabs.find(t => t.id === tabId) || state.tabs[0];
-        if (!tab) return;
-
-        const poster = upgradePosterUrl($('item-poster-input').value.trim());
-        tab.items.unshift({
-          id: 'item_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
-          title,
-          poster,
-          crop: { zoom: normalizeZoomPct(modalCrop.zoom), x: modalCrop.x, y: modalCrop.y },
-          sharpen: $('item-sharpen-toggle').checked,
-          matchTheme: $('item-theme-toggle').checked,
-          addedAt: Date.now()
-        });
-        saveState();
-        closePosterModal();
-        $('home-search-input').value = '';
-        $('home-search-clear').classList.add('hidden');
-        openTab(tab.id);
-        showToast(`Added "${title}" to ${tab.name}`);
-      });
-
-      // New Tab Modal Controls
-      $('new-tab-cancel-btn').addEventListener('click', closeNewTabModal);
-      $('new-tab-modal').addEventListener('click', (e) => {
-        if (e.target === $('new-tab-modal')) closeNewTabModal();
-      });
-      $('new-tab-create-btn').addEventListener('click', () => {
-        const id = createTab($('new-tab-name-input').value);
-        if (id) {
-          closeNewTabModal();
-          openTab(id);
-        }
-      });
-      $('new-tab-name-input').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') $('new-tab-create-btn').click();
-      });
-
-      // Settings Modal Navigation & Actions
-      $('settings-modal').addEventListener('click', (e) => {
-        if (e.target === $('settings-modal')) closeSettingsModal();
-      });
-
-      $('settings-nav').addEventListener('click', (e) => {
-        const btn = e.target.closest('.settings-tab-btn');
-        if (!btn) return;
-        const sec = btn.getAttribute('data-section');
-        document.querySelectorAll('.settings-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
-        document.querySelectorAll('.settings-section').forEach(s => {
-          s.classList.toggle('hidden', s.id !== 'settings-sec-' + sec);
-        });
-      });
-
-      $('settings-add-tab-btn').addEventListener('click', () => {
-        const inp = $('settings-new-tab-input');
-        if (createTab(inp.value)) {
-          inp.value = '';
-          renderSettingsModal();
-        }
-      });
-      $('settings-new-tab-input').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') $('settings-add-tab-btn').click();
-      });
-
-      $('settings-tabs-list').addEventListener('change', (e) => {
-        const inp = e.target.closest('.settings-rename-input');
-        if (!inp) return;
-        const id = inp.getAttribute('data-rename-tab');
-        const tab = state.tabs.find(t => t.id === id);
-        if (tab && inp.value.trim()) {
-          tab.name = inp.value.trim();
+      grid.querySelectorAll('[data-del]').forEach(btn => {
+        btn.onclick = () => {
+          state.items = state.items.filter(i => i.id !== btn.dataset.del);
           saveState();
-          renderTabsUI();
-          if (currentView === 'tab' && activeTabId === id) renderActiveTab();
-        }
+          renderGrid();
+          showToast('Removed from ' + activeTab);
+        };
       });
 
-      $('settings-tabs-list').addEventListener('click', (e) => {
-        const up = e.target.closest('[data-move-up]');
-        const down = e.target.closest('[data-move-down]');
-        const del = e.target.closest('[data-del-tab]');
-        const confirmDel = e.target.closest('[data-confirm-del]');
-        const cancelDel = e.target.closest('[data-cancel-del]');
+      grid.querySelectorAll('[data-edit]').forEach(btn => {
+        btn.onclick = () => openItemModal(state.items.find(i => i.id === btn.dataset.edit));
+      });
+    }
 
-        if (up) {
-          const idx = state.tabs.findIndex(t => t.id === up.getAttribute('data-move-up'));
-          if (idx > 0) {
-            [state.tabs[idx - 1], state.tabs[idx]] = [state.tabs[idx], state.tabs[idx - 1]];
-            saveState();
-            renderSettingsModal();
-            renderTabsUI();
-          }
-        } else if (down) {
-          const idx = state.tabs.findIndex(t => t.id === down.getAttribute('data-move-down'));
-          if (idx >= 0 && idx < state.tabs.length - 1) {
-            [state.tabs[idx + 1], state.tabs[idx]] = [state.tabs[idx], state.tabs[idx + 1]];
-            saveState();
-            renderSettingsModal();
-            renderTabsUI();
-          }
-        } else if (del) {
-          pendingDeleteTabId = del.getAttribute('data-del-tab');
-          renderSettingsModal();
-        } else if (cancelDel) {
-          pendingDeleteTabId = null;
-          renderSettingsModal();
-        } else if (confirmDel) {
-          const id = confirmDel.getAttribute('data-confirm-del');
-          if (state.tabs.length > 1) {
-            state.tabs = state.tabs.filter(t => t.id !== id);
-            if (activeTabId === id) activeTabId = state.tabs[0].id;
-            pendingDeleteTabId = null;
-            saveState();
-            renderSettingsModal();
-            renderTabsUI();
-            if (currentView === 'tab') renderActiveTab();
+    /* Live Search (TMDB + Google Books + iTunes fallback) */
+    const searchInput = document.getElementById('searchInput');
+    const searchResults = document.getElementById('searchResults');
+
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim();
+      clearTimeout(searchTimer);
+      if (q.length < 2) {
+        searchResults.classList.remove('open');
+        return;
+      }
+      searchResults.innerHTML = '<div class="search-status">Searching...</div>';
+      searchResults.classList.add('open');
+      searchTimer = setTimeout(() => runSearch(q), 320);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.search-wrap')) searchResults.classList.remove('open');
+    });
+
+    async function runSearch(query) {
+      try {
+        let results = [];
+        if (activeTab.toLowerCase() === 'books') {
+          results = await searchBooks(query);
+        } else {
+          const tmdbKey = localStorage.getItem(TMDB_KEY_STORAGE)?.trim();
+          if (tmdbKey) {
+            results = await searchTMDB(query, tmdbKey);
+          } else {
+            results = await searchITunesFallback(query);
           }
         }
-      });
+        renderSearchResults(results);
+      } catch (err) {
+        searchResults.innerHTML = '<div class="search-status">Search failed. Try again or use + Add.</div>';
+      }
+    }
 
-      // Versions switcher
-      $('settings-versions-grid').addEventListener('click', (e) => {
-        const btn = e.target.closest('.version-btn');
-        if (!btn) return;
-        const v = Number(btn.getAttribute('data-version')) || 1;
-        state.settings.uiVersion = v;
-        saveState();
-        applySettings();
-        renderSettingsModal();
-        showToast(`Switched to Version ${v}`);
-      });
+    async function searchTMDB(query, apiKey) {
+      const url = `https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(apiKey)}&query=${encodeURIComponent(query)}&include_adult=false`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('TMDB error');
+      const data = await res.json();
+      return (data.results || [])
+        .filter(r => r.media_type === 'movie' || r.media_type === 'tv')
+        .slice(0, 8)
+        .map(r => ({
+          title: r.title || r.name,
+          year: (r.release_date || r.first_air_date || '').slice(0, 4),
+          sub: r.media_type === 'tv' ? 'Show' : 'Movie',
+          poster: r.poster_path ? `https://image.tmdb.org/t/p/w500${r.poster_path}` : ''
+        }));
+    }
 
-      // Keyboard & Appearance toggles
-      $('setting-quick-jump').addEventListener('change', (e) => {
-        state.settings.quickJump = e.target.checked;
-        saveState();
+    async function searchBooks(query) {
+      const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=8`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Books error');
+      const data = await res.json();
+      return (data.items || []).map(b => {
+        const info = b.volumeInfo || {};
+        const thumb = info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || '';
+        return {
+          title: info.title || 'Untitled',
+          year: (info.authors?.[0] || '') + (info.publishedDate ? ` · ${info.publishedDate.slice(0, 4)}` : ''),
+          sub: 'Book',
+          poster: thumb.replace('http://', 'https://').replace('zoom=1', 'zoom=2')
+        };
       });
-      $('setting-key-hints').addEventListener('change', (e) => {
-        state.settings.showKeyHints = e.target.checked;
-        saveState();
-        renderTabsUI();
-      });
-      $('setting-grid-size').addEventListener('change', (e) => {
-        state.settings.gridSize = e.target.value;
-        saveState();
-        applySettings();
-      });
-      $('setting-glow-intensity').addEventListener('change', (e) => {
-        state.settings.glowIntensity = e.target.value;
-        saveState();
-        applySettings();
-      });
-      $('setting-default-sharpen').addEventListener('change', (e) => {
-        state.settings.defaultSharpen = e.target.checked;
-        saveState();
-      });
-      $('setting-default-theme').addEventListener('change', (e) => {
-        state.settings.defaultMatchTheme = e.target.checked;
-        saveState();
-      });
+    }
 
-      // Backup & Data
-      $('btn-download-index').addEventListener('click', downloadIndexHtml);
+    async function searchITunesFallback(query) {
+      const media = activeTab.toLowerCase() === 'shows' ? 'tvShow' : 'movie';
+      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=${media}&limit=8`;
+      const res = await fetch(url);
+      const data = await res.json();
+      return (data.results || []).map(r => ({
+        title: r.trackName || r.collectionName || 'Untitled',
+        year: (r.releaseDate || '').slice(0, 4),
+        sub: r.primaryGenreName || activeTab,
+        poster: (r.artworkUrl100 || '').replace('100x100bb', '600x900bb')
+      }));
+    }
 
-      $('btn-export-json').addEventListener('click', () => {
-        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'twenty4-watchlist-backup.json';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast('Exported JSON backup');
+    function renderSearchResults(results) {
+      if (!results.length) {
+        searchResults.innerHTML = '<div class="search-status">No matches found. Click + Add to enter manually.</div>';
+        return;
+      }
+      searchResults.innerHTML = '';
+      results.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'result-item';
+        row.innerHTML = `
+          <img class="result-poster" src="${escapeAttr(item.poster)}" alt="" onerror="this.style.visibility='hidden'" />
+          <div class="result-meta">
+            <div class="result-title">${escapeHtml(item.title)}</div>
+            <div class="result-sub">${escapeHtml([item.sub, item.year].filter(Boolean).join(' · '))}</div>
+          </div>
+          <span class="result-add-tag">Add</span>
+        `;
+        row.onclick = () => {
+          state.items.unshift({
+            id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+            tab: activeTab,
+            title: item.title,
+            year: item.year,
+            poster: item.poster,
+            posY: 50,
+            zoom: 1
+          });
+          saveState();
+          renderGrid();
+          searchInput.value = '';
+          searchResults.classList.remove('open');
+          showToast(`Added "${item.title}" to ${activeTab}`);
+        };
+        searchResults.appendChild(row);
       });
+    }
 
-      $('input-import-json').addEventListener('change', (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          try {
-            const parsed = JSON.parse(String(reader.result || '{}'));
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-            state = loadState();
+    /* First-letter Keyboard Tab Switching (type letter -> Enter) */
+    document.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key === 'Enter' && kbdCandidateTab) {
+        activeTab = kbdCandidateTab;
+        kbdCandidateTab = null;
+        renderTabs();
+        renderGrid();
+        return;
+      }
+      if (e.key === 'Escape') {
+        kbdCandidateTab = null;
+        renderTabs();
+        return;
+      }
+      if (e.key.length === 1 && /[a-z]/i.test(e.key)) {
+        const letter = e.key.toLowerCase();
+        const match = state.tabs.find(t => t.toLowerCase().startsWith(letter));
+        if (match) {
+          kbdCandidateTab = match;
+          renderTabs();
+        }
+      }
+    });
+
+    /* Settings Modal */
+    const settingsModal = document.getElementById('settingsModal');
+    document.getElementById('openSettingsBtn').onclick = () => {
+      document.getElementById('tmdbKeyInput').value = localStorage.getItem(TMDB_KEY_STORAGE) || '';
+      settingsModal.classList.add('open');
+    };
+    document.getElementById('closeSettingsBtn').onclick = () => settingsModal.classList.remove('open');
+
+    document.getElementById('saveTmdbBtn').onclick = () => {
+      localStorage.setItem(TMDB_KEY_STORAGE, document.getElementById('tmdbKeyInput').value.trim());
+      showToast('TMDB API key saved');
+    };
+
+    document.getElementById('addTabBtn').onclick = () => {
+      const name = document.getElementById('newTabInput').value.trim();
+      if (!name) return;
+      if (!state.tabs.includes(name)) {
+        state.tabs.push(name);
+        saveState();
+        renderTabs();
+        document.getElementById('newTabInput').value = '';
+        showToast(`Added "${name}" tab`);
+      }
+    };
+
+    /* JSON Export / Import */
+    document.getElementById('exportBtn').onclick = () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'twenty4-watchlist-backup.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('Backup exported');
+    };
+
+    document.getElementById('importBtn').onclick = () => document.getElementById('importFile').click();
+    document.getElementById('importFile').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed.tabs) && Array.isArray(parsed.items)) {
+            state = parsed;
+            activeTab = state.tabs[0] || 'Movies';
             saveState();
-            applySettings();
-            renderTabsUI();
-            if (currentView === 'tab') renderActiveTab();
-            renderSettingsModal();
-            showToast('Backup imported successfully');
-          } catch {
-            showToast('Invalid JSON backup file');
+            renderTabs();
+            renderGrid();
+            showToast('Watchlist restored');
+          } else {
+            showToast('Invalid backup file');
           }
-        };
-        reader.readAsText(file);
-        e.target.value = '';
-      });
+        } catch {
+          showToast('Could not read JSON file');
+        }
+      };
+      reader.readAsText(file);
+    };
 
-      $('btn-reset-data').addEventListener('click', () => {
-        $('reset-confirm-bar').classList.remove('hidden');
-      });
-      $('reset-cancel-btn').addEventListener('click', () => {
-        $('reset-confirm-bar').classList.add('hidden');
-      });
-      $('reset-confirm-btn').addEventListener('click', () => {
-        state = {
-          tabs: DEFAULT_TABS.map(t => ({ ...t, items: [] })),
-          settings: { ...DEFAULT_SETTINGS }
-        };
-        saveState();
-        applySettings();
-        closeSettingsModal();
-        showHome();
-        showToast('Watchlist reset to defaults');
-      });
+    /* Manual Add / Edit Poster Modal */
+    const itemModal = document.getElementById('itemModal');
+    const itemTitleInput = document.getElementById('itemTitleInput');
+    const itemYearInput = document.getElementById('itemYearInput');
+    const itemPosterInput = document.getElementById('itemPosterInput');
+    const cropPosY = document.getElementById('cropPosY');
+    const cropZoom = document.getElementById('cropZoom');
+    const cropPreviewWrap = document.getElementById('cropPreviewWrap');
+    const cropPreviewImg = document.getElementById('cropPreviewImg');
 
-      // --- Initial Boot ---
-      applySettings();
-      renderTabsUI();
-    })();
+    function updateCropPreview() {
+      const url = itemPosterInput.value.trim();
+      if (!url) {
+        cropPreviewWrap.style.display = 'none';
+        return;
+      }
+      cropPreviewWrap.style.display = 'block';
+      cropPreviewImg.src = url;
+      cropPreviewImg.style.objectPosition = `50% ${cropPosY.value}%`;
+      cropPreviewImg.style.transform = `scale(${cropZoom.value})`;
+    }
+
+    [itemPosterInput, cropPosY, cropZoom].forEach(el => el.addEventListener('input', updateCropPreview));
+
+    function openItemModal(item = null) {
+      editingItemId = item ? item.id : null;
+      document.getElementById('itemModalTitle').textContent = item ? 'Edit Item & Poster' : `Add to ${activeTab}`;
+      itemTitleInput.value = item ? item.title : searchInput.value.trim();
+      itemYearInput.value = item ? (item.year || '') : '';
+      itemPosterInput.value = item ? (item.poster || '') : '';
+      cropPosY.value = item ? (item.posY ?? 50) : 50;
+      cropZoom.value = item ? (item.zoom ?? 1) : 1;
+      updateCropPreview();
+      itemModal.classList.add('open');
+    }
+
+    document.getElementById('manualAddBtn').onclick = () => openItemModal(null);
+    document.getElementById('closeItemBtn').onclick = () => itemModal.classList.remove('open');
+
+    document.getElementById('googleSearchPosterBtn').onclick = () => {
+      const q = itemTitleInput.value.trim();
+      if (!q) return showToast('Enter a title first');
+      window.open(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`, '_blank');
+    };
+
+    document.getElementById('saveItemBtn').onclick = () => {
+      const title = itemTitleInput.value.trim();
+      if (!title) return showToast('Title is required');
+      const payload = {
+        title,
+        year: itemYearInput.value.trim(),
+        poster: itemPosterInput.value.trim(),
+        posY: Number(cropPosY.value),
+        zoom: Number(cropZoom.value)
+      };
+      if (editingItemId) {
+        const idx = state.items.findIndex(i => i.id === editingItemId);
+        if (idx !== -1) state.items[idx] = { ...state.items[idx], ...payload };
+        showToast('Item updated');
+      } else {
+        state.items.unshift({
+          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+          tab: activeTab,
+          ...payload
+        });
+        showToast(`Added "${title}"`);
+      }
+      saveState();
+      renderGrid();
+      itemModal.classList.remove('open');
+    };
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+    }
+    function escapeAttr(s) { return escapeHtml(s); }
+
+    renderTabs();
+    renderGrid();
   </script>
 </body>
 </html>
