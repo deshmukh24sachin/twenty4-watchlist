@@ -1,0 +1,1957 @@
+// ==========================================================================
+// twenty4 — Main Application Controller
+// ==========================================================================
+
+import { OTT_PLATFORMS, ASPECT_RATIOS, defaultAspectRatioForItem } from './config.js';
+import { store } from './store.js';
+import { TransitionManager } from './transitions.js';
+import { runParallelSearch, enrichItemDetails, detectDirectUrl } from './search.js';
+import { upgradePosterUrlToHD, buildGoogleImagesHdUrl, posterTransformStyle, bindCropDrag } from './poster.js';
+
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function initialsOf(name) {
+  const parts = String(name || '?').trim().split(/\s+/);
+  return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || '?';
+}
+
+function showToast(msg) {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+// ==========================================================================
+// Runtime UI State
+// ==========================================================================
+const ui = {
+  route: 'landing',
+  activeTabId: null,
+  activeSubTabId: 'all',
+  searchQuery: '',
+  searchFilter: 'all',
+  searchResults: [],
+  searchStats: [],
+  searchLoading: false,
+  searchAbort: null,
+  searchDebounce: null,
+  quickBuffer: '',
+  quickMatchedTabId: null,
+  quickTimer: null,
+  modal: null, // null | 'editor' | 'detail' | 'settings' | 'confirm'
+  settingsSection: 'versions',
+  editorDraft: null,
+  editorEditingId: null,
+  editorEnriching: false,
+  detailItemId: null,
+  detailRefreshing: false,
+  editingDescTarget: null,   // null | 'detail' | 'editor'
+  editingCastTarget: null,   // null | { scope: 'detail'|'editor', index: number }
+  confirmPayload: null,
+  cropCleanup: null
+};
+
+const stageEl = document.getElementById('view-stage');
+const modalRoot = document.getElementById('modal-root');
+const quickIndicator = document.getElementById('quick-jump-indicator');
+const transitions = new TransitionManager(stageEl);
+
+// ==========================================================================
+// Theme & Settings Application
+// ==========================================================================
+function applyVisualSettings() {
+  const { settings } = store.getState();
+  document.body.dataset.uiVersion = settings.uiVersion || 'v1';
+  transitions.applyPreset(settings.transitionPreset || 'fade-slide');
+  const sizeMap = { small: '132px', medium: '164px', large: '205px' };
+  document.documentElement.style.setProperty('--card-min-w', sizeMap[settings.cardSize] || '164px');
+}
+
+// ==========================================================================
+// Navigation (Landing <-> Tab and Tab <-> Tab with Transitions)
+// ==========================================================================
+function navigateToLanding() {
+  if (ui.route === 'landing') return;
+  ui.route = 'landing';
+  ui.activeTabId = null;
+  clearQuickJump();
+  transitions.navigate('back', renderStage);
+}
+
+function navigateToTab(tabId) {
+  const { tabs } = store.getState();
+  const targetIdx = tabs.findIndex(t => t.id === tabId);
+  if (targetIdx < 0) return;
+
+  let dir = 'forward';
+  if (ui.route === 'tab' && ui.activeTabId) {
+    const curIdx = tabs.findIndex(t => t.id === ui.activeTabId);
+    if (curIdx === targetIdx) return;
+    dir = targetIdx > curIdx ? 'right' : 'left';
+  }
+
+  ui.route = 'tab';
+  ui.activeTabId = tabId;
+  ui.activeSubTabId = 'all';
+  clearQuickJump();
+  transitions.navigate(dir, renderStage);
+}
+
+// ==========================================================================
+// Render Main View Stage
+// ==========================================================================
+function renderStage() {
+  if (ui.route === 'landing') renderLanding();
+  else renderTabView();
+}
+
+function renderLanding() {
+  const { tabs, items } = store.getState();
+
+  stageEl.innerHTML = `
+    <section class="view-section" data-view="landing">
+      <header class="landing-topbar" style="justify-content:flex-end;">
+        <button class="btn" data-action="open-settings">⚙ Settings</button>
+      </header>
+
+      <div class="landing-center">
+        <h1 class="wordmark">twenty4</h1>
+
+        <div class="search-shell">
+          <div class="search-bar-box">
+            <input
+              id="universal-search-input"
+              class="search-input"
+              type="text"
+              autocomplete="off"
+              placeholder="Search movies, shows, docs, books, comics, music — or paste a YouTube / web link..."
+              value="${esc(ui.searchQuery)}"
+            />
+            ${ui.searchQuery ? `<button class="btn btn-sm" data-action="clear-search">Clear</button>` : ''}
+            <button class="btn btn-primary btn-sm" data-action="trigger-search">Search</button>
+          </div>
+
+          <div id="search-results-mount">
+            ${renderSearchResultsHtml()}
+          </div>
+        </div>
+
+        <div class="landing-tabs-section">
+          <div class="landing-tabs-row">
+            ${tabs.map(tab => {
+              const count = items.filter(i => i.tabId === tab.id).length;
+              const isQuick = ui.quickMatchedTabId === tab.id;
+              return `
+                <button
+                  class="tab-pill ${isQuick ? 'quick-selected' : ''}"
+                  data-action="open-tab"
+                  data-tab-id="${esc(tab.id)}"
+                >
+                  <span>${esc(tab.name)}</span>
+                  <span class="tab-pill-count">${count}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+    </section>
+  `;
+
+  bindSearchInput();
+}
+
+function renderSearchResultsHtml() {
+  const q = ui.searchQuery.trim();
+  if (!q) return '';
+
+  const rows = ui.searchResults.map((r, idx) => `
+    <div class="search-result-item">
+      ${r.posterUrl
+        ? `<img class="search-thumb ${r.isYouTube ? 'thumb-wide' : ''}" src="${esc(r.posterUrl)}" alt="" loading="lazy" />`
+        : `<div class="search-thumb-placeholder">${esc((r.mediaType || 'web').slice(0, 4))}</div>`
+      }
+      <div class="search-info">
+        <div class="search-title">${esc(r.title)} ${r.year ? `<span style="color:var(--text-dim);font-weight:400;">(${esc(r.year)})</span>` : ''}</div>
+        <div class="search-sub">
+          <span class="source-tag">${esc(r.sourceProvider)}</span>
+          <span>${esc(r.category)}</span>
+          ${r.author ? `<span>· ${esc(r.author)}</span>` : ''}
+          ${r.originalLanguage ? `<span>· ${esc(r.originalLanguage)}</span>` : ''}
+        </div>
+      </div>
+      <div class="search-actions">
+        <button class="btn btn-primary btn-sm" data-action="pick-search-result" data-result-idx="${idx}">+ Add</button>
+      </div>
+    </div>
+  `).join('');
+
+  return `
+    <div class="search-results-panel">
+      ${ui.searchLoading && ui.searchResults.length === 0
+        ? `<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:13.5px;">Querying engines in parallel...</div>`
+        : rows || `<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:13.5px;">No direct matches yet. You can add manually or paste any link.</div>`
+      }
+      <div class="search-footer-fallback">
+        <span>Not seeing the exact item?</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a class="btn btn-sm" href="https://www.google.com/search?q=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer">Google Search ↗</a>
+          <button class="btn btn-sm" data-action="add-manual-from-query">+ Add "${esc(q.slice(0, 26))}"</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function bindSearchInput() {
+  const input = document.getElementById('universal-search-input');
+  if (!input) return;
+
+  input.addEventListener('input', (e) => {
+    ui.searchQuery = e.target.value;
+    scheduleSearch();
+  });
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      executeSearchNow();
+    } else if (e.key === 'Escape') {
+      input.blur();
+    }
+  });
+}
+
+function scheduleSearch() {
+  clearTimeout(ui.searchDebounce);
+  const q = ui.searchQuery.trim();
+  if (!q) {
+    ui.searchResults = [];
+    ui.searchStats = [];
+    ui.searchLoading = false;
+    updateSearchPanelsOnly();
+    return;
+  }
+  const delay = detectDirectUrl(q) ? 60 : 260;
+  ui.searchDebounce = setTimeout(() => executeSearchNow(), delay);
+}
+
+async function executeSearchNow() {
+  const q = ui.searchQuery.trim();
+  if (!q) return;
+
+  if (ui.searchAbort) ui.searchAbort.abort();
+  ui.searchAbort = new AbortController();
+  ui.searchLoading = true;
+  updateSearchPanelsOnly();
+
+  const { settings } = store.getState();
+  try {
+    const { results, stats } = await runParallelSearch(q, {
+      filter: ui.searchFilter,
+      apis: settings.apis,
+      region: settings.region,
+      signal: ui.searchAbort.signal
+    });
+    ui.searchResults = results;
+    ui.searchStats = stats;
+  } catch (err) {
+    if (err.name === 'AbortError') return;
+  } finally {
+    ui.searchLoading = false;
+    updateSearchPanelsOnly();
+  }
+}
+
+function updateSearchPanelsOnly() {
+  const resultsEl = document.getElementById('search-results-mount');
+  if (resultsEl) resultsEl.innerHTML = renderSearchResultsHtml();
+}
+
+// ==========================================================================
+// Render Tab View
+// ==========================================================================
+function renderTabView() {
+  const { tabs } = store.getState();
+  const tab = store.getTab(ui.activeTabId) || tabs[0];
+  if (!tab) {
+    navigateToLanding();
+    return;
+  }
+  ui.activeTabId = tab.id;
+
+  const activeSubId = tab.hasSubTabs && ui.activeSubTabId !== 'all' ? ui.activeSubTabId : null;
+  const tabItems = store.getItemsForTab(tab.id, activeSubId);
+  const totalInTab = store.getItemsForTab(tab.id).length;
+
+  stageEl.innerHTML = `
+    <section class="view-section" data-view="tab" data-tab-id="${esc(tab.id)}" data-tab-type="${esc(tab.type)}">
+      <nav class="tab-navbar">
+        <button class="btn btn-sm" data-action="go-home">← Home</button>
+        <div class="tab-nav-pills">
+          ${tabs.map(t => `
+            <button
+              class="tab-pill ${t.id === tab.id ? 'active' : ''} ${ui.quickMatchedTabId === t.id ? 'quick-selected' : ''}"
+              data-action="open-tab"
+              data-tab-id="${esc(t.id)}"
+            >${esc(t.name)}</button>
+          `).join('')}
+        </div>
+        <div class="tab-nav-right">
+          <button class="btn btn-sm" data-action="open-settings" data-section="tabs">+ New Tab</button>
+          <button class="btn btn-sm" data-action="open-settings">⚙ Settings</button>
+        </div>
+      </nav>
+
+      <header class="tab-header">
+        <div class="tab-title-wrap">
+          <h1 class="tab-heading">${esc(tab.name)}</h1>
+          <span class="count-badge">${tabItems.length}${activeSubId ? ` / ${totalInTab}` : ''}</span>
+        </div>
+        <button class="btn btn-primary btn-sm" data-action="add-item-in-tab">+ Add Item</button>
+      </header>
+
+      ${tab.hasSubTabs ? renderSubTabsBar(tab) : ''}
+
+      ${tabItems.length === 0
+        ? `<div class="empty-state">
+            <p style="margin:0 0 12px;">Nothing in <strong>${esc(tab.name)}</strong> yet.</p>
+            <button class="btn btn-primary btn-sm" data-action="go-home">Search &amp; Add from Home</button>
+            <button class="btn btn-sm" data-action="add-item-in-tab" style="margin-left:8px;">+ Add Link / Item</button>
+          </div>`
+        : (tab.type === 'text' ? renderTextBlocksGrid(tabItems, tab) : renderPosterGrid(tabItems))
+      }
+    </section>
+  `;
+}
+
+function renderSubTabsBar(tab) {
+  return `
+    <div class="subtabs-bar">
+      <div class="subtab-pill-wrap ${ui.activeSubTabId === 'all' ? 'active' : ''}">
+        <button class="subtab-pill" data-action="select-subtab" data-subtab-id="all">All</button>
+      </div>
+      ${tab.subTabs.map(st => `
+        <div class="subtab-pill-wrap ${ui.activeSubTabId === st.id ? 'active' : ''}">
+          <button class="subtab-pill" data-action="select-subtab" data-subtab-id="${esc(st.id)}">
+            <span>${esc(st.name)}</span>
+          </button>
+          ${tab.subTabs.length > 1 ? `
+            <button
+              class="subtab-del-btn"
+              title="Delete sub-tab"
+              data-action="delete-subtab-by-id"
+              data-tab-id="${esc(tab.id)}"
+              data-subtab-id="${esc(st.id)}"
+            >✕</button>
+          ` : ''}
+        </div>
+      `).join('')}
+      <button class="btn btn-sm" data-action="create-subtab-inline">+ New Sub-Tab</button>
+      ${ui.activeSubTabId !== 'all' ? `
+        <button class="btn btn-sm" data-action="rename-active-subtab">Rename</button>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderPosterGrid(items) {
+  return `
+    <div class="poster-grid">
+      ${items.map(item => {
+        const ratio = item.aspectRatio || defaultAspectRatioForItem(item);
+        return `
+          <article class="poster-card" data-action="open-detail" data-item-id="${esc(item.id)}">
+            <div class="poster-frame" style="aspect-ratio:${esc(ratio)};">
+              ${item.posterUrl
+                ? `<img
+                    class="poster-img ${item.hdSharpen ? 'hd-sharpen' : ''} ${item.themeGrade ? 'theme-grade' : ''}"
+                    src="${esc(item.posterUrl)}"
+                    alt="${esc(item.title)}"
+                    style="${posterTransformStyle(item.posterCrop)}"
+                    loading="lazy"
+                  />`
+                : `<div class="poster-fallback">${esc(item.title)}</div>`
+              }
+            </div>
+            <div class="poster-card-title" title="${esc(item.title)}">${esc(item.title)}</div>
+          </article>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderTextBlocksGrid(items, tab) {
+  const subNameMap = Object.fromEntries((tab.subTabs || []).map(s => [s.id, s.name]));
+  return `
+    <div class="text-grid">
+      ${items.map(item => `
+        <article class="text-block-card" data-item-id="${esc(item.id)}">
+          <div class="text-block-title">${esc(item.title)}</div>
+          <div class="text-block-meta">
+            ${item.subTabId && subNameMap[item.subTabId] ? `<span class="source-tag">${esc(subNameMap[item.subTabId])}</span>` : ''}
+            ${item.isPlaylist ? `<span class="source-tag">YouTube Playlist</span>` : item.isYouTube ? `<span class="source-tag">YouTube</span>` : ''}
+            ${item.sourceProvider && !item.isYouTube ? `<span class="source-tag">${esc(item.sourceProvider)}</span>` : ''}
+          </div>
+          <div class="text-block-actions">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${item.sourceUrl
+                ? `<a class="btn btn-primary btn-sm" href="${esc(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">${item.isPlaylist ? 'Open Playlist ↗' : 'Open Link ↗'}</a>`
+                : `<a class="btn btn-sm" href="https://www.youtube.com/results?search_query=${encodeURIComponent(item.title)}" target="_blank" rel="noopener noreferrer">Search YouTube ↗</a>`
+              }
+              <button class="btn btn-sm" data-action="edit-item" data-item-id="${esc(item.id)}">Move / Edit</button>
+            </div>
+            <button class="btn btn-danger btn-sm" data-action="confirm-delete-item" data-item-id="${esc(item.id)}">Remove</button>
+          </div>
+        </article>
+      `).join('')}
+    </div>
+  `;
+}
+
+// ==========================================================================
+// Expanded Item Detail Modal (with Cast Photos & Auto-Extracted Metadata)
+// ==========================================================================
+function openDetailModal(itemId) {
+  const item = store.getItem(itemId);
+  if (!item) return;
+  ui.modal = 'detail';
+  ui.detailItemId = itemId;
+  ui.detailRefreshing = false;
+  renderModal();
+}
+
+function renderCastListHtml(castList, scope = 'detail') {
+  if (!castList || castList.length === 0) {
+    return `<span style="color:var(--text-dim);font-size:12.5px;">No cast listed. Extracted automatically from web/API (or use Refresh).</span>`;
+  }
+  return castList.map((c, idx) => {
+    const name = typeof c === 'string' ? c : c.name;
+    const role = typeof c === 'string' ? '' : c.role;
+    const photo = typeof c === 'string' ? '' : c.photo;
+    const isEditing = ui.editingCastTarget && ui.editingCastTarget.scope === scope && ui.editingCastTarget.index === idx;
+
+    if (isEditing) {
+      return `
+        <div style="display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);">
+          <div class="field-row" style="gap:6px;">
+            <input id="inline-cast-name" class="input" style="padding:6px 8px;font-size:12.5px;" placeholder="Actor name" value="${esc(name)}" />
+            <input id="inline-cast-role" class="input" style="padding:6px 8px;font-size:12.5px;" placeholder="Role (optional)" value="${esc(role)}" />
+          </div>
+          <input id="inline-cast-photo" class="input" style="padding:6px 8px;font-size:12px;" placeholder="Photo URL (optional)" value="${esc(photo)}" />
+          <div style="display:flex;gap:6px;justify-content:flex-end;">
+            <button type="button" class="btn btn-sm" data-action="cancel-cast-edit">Cancel</button>
+            <button type="button" class="btn btn-primary btn-sm" data-action="save-cast-edit" data-scope="${scope}" data-idx="${idx}">Save</button>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="cast-item">
+        ${photo
+          ? `<img class="cast-avatar" src="${esc(photo)}" alt="${esc(name)}" loading="lazy" />`
+          : `<span class="cast-avatar-fallback">${esc(initialsOf(name))}</span>`
+        }
+        <div class="cast-text">
+          <span class="cast-name">${esc(name)}</span>
+          ${role ? `<span class="cast-role">${esc(role)}</span>` : ''}
+        </div>
+        <div class="cast-item-actions">
+          <button type="button" class="meta-mini-btn" data-action="start-cast-edit" data-scope="${scope}" data-idx="${idx}" title="Edit cast member">Edit</button>
+          <button type="button" class="meta-mini-btn danger" data-action="remove-cast-member" data-scope="${scope}" data-idx="${idx}" title="Remove cast member">✕</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderDescriptionBlockHtml(desc, scope) {
+  if (ui.editingDescTarget === scope) {
+    return `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <textarea id="inline-desc-input" class="textarea" style="min-height:84px;font-size:13.5px;">${esc(desc || '')}</textarea>
+        <div style="display:flex;gap:6px;justify-content:flex-end;">
+          <button type="button" class="btn btn-sm" data-action="cancel-desc-edit">Cancel</button>
+          <button type="button" class="btn btn-primary btn-sm" data-action="save-desc-edit" data-scope="${scope}">Save Description</button>
+        </div>
+      </div>
+    `;
+  }
+  return `<p class="detail-desc" style="${scope === 'editor' ? 'font-size:13px;margin-bottom:10px;' : ''}">${esc(desc || 'No description.')}</p>`;
+}
+
+function renderOttIconsHtml(ottIds) {
+  const ottObjects = (ottIds || [])
+    .map(id => OTT_PLATFORMS.find(p => p.id === id))
+    .filter(Boolean);
+
+  if (ottObjects.length === 0) {
+    return `<span style="font-size:12.5px;color:var(--text-dim);">Not detected yet (add a free TMDB key in Settings → APIs for full OTT lookup)</span>`;
+  }
+  return ottObjects.map(o => `
+    <span class="ott-badge" title="${esc(o.name)}" style="color:${o.color};background:${o.bg};border-color:${o.color}55;">
+      ${esc(o.short)}
+    </span>
+  `).join('');
+}
+
+function renderDetailModalHtml() {
+  const item = store.getItem(ui.detailItemId);
+  if (!item) return '';
+  const tab = store.getTab(item.tabId);
+  const tabType = tab?.type || item.mediaType || 'media';
+  const ratio = item.aspectRatio || defaultAspectRatioForItem(item);
+  const isWide = ratio === '16/9';
+
+  if (tabType === 'book') {
+    const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(`${item.title} ${item.author || ''} book`.trim())}`;
+    const seriesLabel = item.seriesName
+      ? `${item.seriesName}${item.seriesTotal ? ` (${item.seriesTotal} books in series)` : ''}`
+      : (item.seriesTotal ? `${item.seriesTotal} books in series` : '');
+
+    return `
+      <div class="modal-backdrop" data-action="close-modal-backdrop">
+        <div class="modal-card" data-expand-view="book">
+          <div class="modal-header">
+            <h2 class="modal-title">${esc(item.title)}</h2>
+            <button class="btn btn-sm" data-action="close-modal">✕ Close</button>
+          </div>
+          <div class="modal-body">
+            <div class="detail-layout ${isWide ? 'wide-media' : ''}">
+              <div class="detail-poster-wrap" style="aspect-ratio:${esc(ratio)};">
+                ${item.posterUrl
+                  ? `<img class="poster-img ${item.hdSharpen ? 'hd-sharpen' : ''}" src="${esc(item.posterUrl)}" alt="${esc(item.title)}" style="${posterTransformStyle(item.posterCrop)}" />`
+                  : `<div class="poster-fallback">${esc(item.title)}</div>`
+                }
+              </div>
+              <div>
+                <div class="detail-section-label" style="margin-top:0;">Author</div>
+                <div style="font-size:15px;font-weight:600;">${esc(item.author || 'Not found')}</div>
+
+                <div class="detail-section-label">Book Details</div>
+                <div class="meta-pill-row">
+                  ${item.pages ? `<span class="meta-pill">${esc(item.pages)} pages</span>` : '<span class="meta-pill">Pages unavailable</span>'}
+                  ${seriesLabel ? `<span class="meta-pill">${esc(seriesLabel)}</span>` : ''}
+                  ${item.originalLanguage ? `<span class="meta-pill">${esc(item.originalLanguage)}</span>` : ''}
+                </div>
+
+                <div class="section-label-row">
+                  <div class="detail-section-label">Description</div>
+                  <div class="inline-meta-actions">
+                    <button type="button" class="meta-mini-btn" data-action="start-desc-edit" data-scope="detail">Edit</button>
+                    ${item.description ? `<button type="button" class="meta-mini-btn danger" data-action="remove-desc" data-scope="detail">Remove</button>` : ''}
+                  </div>
+                </div>
+                ${renderDescriptionBlockHtml(item.description, 'detail')}
+
+                <div style="margin-top:18px;display:flex;gap:8px;flex-wrap:wrap;">
+                  <a class="btn btn-primary" href="${esc(googleUrl)}" target="_blank" rel="noopener noreferrer">Search on Google ↗</a>
+                  ${item.sourceUrl ? `<a class="btn" href="${esc(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">Open Saved Link ↗</a>` : ''}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-danger btn-sm" data-action="confirm-delete-item" data-item-id="${esc(item.id)}">Remove</button>
+            <button class="btn btn-sm" data-action="edit-item" data-item-id="${esc(item.id)}">Crop / Cover</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // Movies / Shows / Documentaries / Comics expanded view
+  const hasDirectYt = Boolean(item.isYouTube && item.sourceUrl);
+  const trailerHref = hasDirectYt
+    ? item.sourceUrl
+    : `https://www.youtube.com/results?search_query=${encodeURIComponent(`${item.title} trailer`)}`;
+  const trailerLabel = hasDirectYt
+    ? (item.isPlaylist ? 'Open YouTube Playlist ↗' : 'Watch on YouTube ↗')
+    : 'Watch Trailer on YouTube ↗';
+
+  return `
+    <div class="modal-backdrop" data-action="close-modal-backdrop">
+      <div class="modal-card wide" data-expand-view="media">
+        <div class="modal-header">
+          <h2 class="modal-title">${esc(item.title)} ${item.year ? `<span style="color:var(--text-dim);font-weight:400;">(${esc(item.year)})</span>` : ''}</h2>
+          <button class="btn btn-sm" data-action="close-modal">✕ Close</button>
+        </div>
+        <div class="modal-body">
+          <div class="detail-layout ${isWide ? 'wide-media' : ''}">
+            <div class="detail-poster-wrap" style="aspect-ratio:${esc(ratio)};">
+              ${item.posterUrl
+                ? `<img class="poster-img ${item.hdSharpen ? 'hd-sharpen' : ''} ${item.themeGrade ? 'theme-grade' : ''}" src="${esc(item.posterUrl)}" alt="${esc(item.title)}" style="${posterTransformStyle(item.posterCrop)}" />`
+                : `<div class="poster-fallback">${esc(item.title)}</div>`
+              }
+            </div>
+
+            <div>
+              <div class="section-label-row" style="margin-top:0;">
+                <div class="detail-section-label">Description</div>
+                <div class="inline-meta-actions">
+                  <button type="button" class="meta-mini-btn" data-action="start-desc-edit" data-scope="detail">Edit</button>
+                  ${item.description ? `<button type="button" class="meta-mini-btn danger" data-action="remove-desc" data-scope="detail">Remove</button>` : ''}
+                </div>
+              </div>
+              ${renderDescriptionBlockHtml(item.description, 'detail')}
+
+              <div class="field-row" style="margin-top:12px;">
+                <div>
+                  <div class="detail-section-label">Genres</div>
+                  <div class="meta-pill-row">
+                    ${(item.genres || []).length
+                      ? item.genres.map(g => `<span class="meta-pill">${esc(g)}</span>`).join('')
+                      : `<span style="font-size:13px;color:var(--text-dim);">None extracted</span>`
+                    }
+                  </div>
+                </div>
+                <div>
+                  <div class="detail-section-label">Original Language</div>
+                  <div class="meta-pill-row">
+                    <span class="meta-pill">${esc(item.originalLanguage || 'Not detected')}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="detail-section-label">Available On (OTT)</div>
+              <div class="ott-icons-row">
+                ${renderOttIconsHtml(item.ottPlatforms)}
+              </div>
+
+              <div class="section-label-row">
+                <div class="detail-section-label">Cast</div>
+                <div class="inline-meta-actions">
+                  ${(item.cast || []).length ? `<button type="button" class="meta-mini-btn danger" data-action="clear-all-cast" data-scope="detail">Remove All</button>` : ''}
+                </div>
+              </div>
+              <div class="cast-column">
+                ${renderCastListHtml(item.cast, 'detail')}
+              </div>
+
+              <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;">
+                <a class="btn btn-primary" href="${esc(trailerHref)}" target="_blank" rel="noopener noreferrer">${trailerLabel}</a>
+                ${item.sourceUrl && !hasDirectYt ? `<a class="btn" href="${esc(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">Open Source Link ↗</a>` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-danger btn-sm" data-action="confirm-delete-item" data-item-id="${esc(item.id)}">Remove</button>
+          <button class="btn btn-sm" data-action="refresh-detail-meta" data-item-id="${esc(item.id)}" ${ui.detailRefreshing ? 'disabled' : ''}>
+            ${ui.detailRefreshing ? 'Refreshing...' : '↻ Refresh from Web/API'}
+          </button>
+          <button class="btn btn-sm" data-action="edit-item" data-item-id="${esc(item.id)}">Crop / Poster</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ==========================================================================
+// Add / Poster Crop Modal (NO manual edit of desc/OTT/language/cast!)
+// ==========================================================================
+async function openAddEditorFromResult(rawResult, forcedTabId = null) {
+  const { tabs, settings } = store.getState();
+
+  let defaultTab = tabs.find(t => t.id === forcedTabId);
+  if (!defaultTab && rawResult.suggestedTabId) {
+    defaultTab = tabs.find(t => t.id === rawResult.suggestedTabId);
+  }
+  if (!defaultTab) {
+    if (rawResult.mediaType === 'book') defaultTab = tabs.find(t => t.type === 'book');
+    else if (rawResult.mediaType === 'comic') defaultTab = tabs.find(t => t.type === 'comic');
+    else if (rawResult.mediaType === 'text') defaultTab = tabs.find(t => t.type === 'text');
+    else defaultTab = tabs.find(t => t.id === 'movies') || tabs[0];
+  }
+
+  const isYouTube = Boolean(rawResult.isYouTube);
+  // YouTube-based links default to Thumbnail (16/9); Movies/Shows/Docs/Books/Comics default to Poster (2/3)
+  const defaultRatio = isYouTube ? '16/9' : '2/3';
+
+  ui.editorEditingId = null;
+  ui.editorEnriching = true;
+  ui.editorDraft = {
+    tabId: defaultTab.id,
+    subTabId: defaultTab.hasSubTabs ? (defaultTab.subTabs[0]?.id || null) : null,
+    title: rawResult.title || '',
+    year: rawResult.year || '',
+    mediaType: rawResult.mediaType || defaultTab.type,
+    description: rawResult.description || '',
+    genres: [...(rawResult.genres || [])],
+    originalLanguage: rawResult.originalLanguage || '',
+    cast: [...(rawResult.cast || [])],
+    ottPlatforms: [...(rawResult.ottPlatforms || [])],
+    author: rawResult.author || '',
+    pages: rawResult.pages || '',
+    seriesName: rawResult.seriesName || '',
+    seriesTotal: rawResult.seriesTotal || '',
+    sourceUrl: rawResult.sourceUrl || '',
+    isYouTube,
+    isPlaylist: Boolean(rawResult.isPlaylist),
+    sourceProvider: rawResult.sourceProvider || 'Manual',
+    tmdbId: rawResult.tmdbId || null,
+    tmdbType: rawResult.tmdbType || null,
+    tvmazeId: rawResult.tvmazeId || null,
+    imdbId: rawResult.imdbId || null,
+    posterUrl: upgradePosterUrlToHD(rawResult.posterUrl || ''),
+    posterCandidates: (rawResult.posterCandidates || []).map(upgradePosterUrlToHD).filter(Boolean),
+    aspectRatio: defaultRatio,
+    posterCrop: { zoom: 100, x: 50, y: 50 },
+    hdSharpen: settings.defaultHdSharpen,
+    themeGrade: settings.defaultThemeGrade
+  };
+
+  ui.modal = 'editor';
+  renderModal();
+
+  // Auto-extract description, original language, genres, OTT, and cast with photos from internet/APIs
+  if (rawResult.title) {
+    try {
+      const enriched = await enrichItemDetails(rawResult, { apis: settings.apis, region: settings.region });
+      if (ui.modal === 'editor' && ui.editorDraft) {
+        if (enriched.description) ui.editorDraft.description = enriched.description;
+        if (enriched.genres?.length) ui.editorDraft.genres = enriched.genres;
+        if (enriched.originalLanguage) ui.editorDraft.originalLanguage = enriched.originalLanguage;
+        if (enriched.cast?.length) ui.editorDraft.cast = enriched.cast;
+        if (enriched.ottPlatforms?.length) ui.editorDraft.ottPlatforms = enriched.ottPlatforms;
+        if (enriched.tmdbId) {
+          ui.editorDraft.tmdbId = enriched.tmdbId;
+          ui.editorDraft.tmdbType = enriched.tmdbType;
+        }
+      }
+    } finally {
+      ui.editorEnriching = false;
+      if (ui.modal === 'editor') renderModal();
+    }
+  } else {
+    ui.editorEnriching = false;
+    if (ui.modal === 'editor') renderModal();
+  }
+}
+
+function openEditModalForExisting(itemId) {
+  const item = store.getItem(itemId);
+  if (!item) return;
+  ui.editorEditingId = item.id;
+  ui.editorEnriching = false;
+  ui.editorDraft = {
+    ...JSON.parse(JSON.stringify(item)),
+    aspectRatio: item.aspectRatio || defaultAspectRatioForItem(item),
+    posterCandidates: item.posterUrl ? [item.posterUrl] : []
+  };
+  ui.modal = 'editor';
+  renderModal();
+}
+
+function renderEditorModalHtml() {
+  const d = ui.editorDraft;
+  if (!d) return '';
+  const { tabs } = store.getState();
+  const targetTab = store.getTab(d.tabId) || tabs[0];
+  const isTextOnly = targetTab.type === 'text';
+  const isBook = targetTab.type === 'book';
+  const ratio = d.aspectRatio || (d.isYouTube ? '16/9' : '2/3');
+
+  return `
+    <div class="modal-backdrop" data-action="close-modal-backdrop">
+      <div class="modal-card wide">
+        <div class="modal-header">
+          <h2 class="modal-title">${ui.editorEditingId ? 'Crop Poster & Move Item' : 'Select Tab & Adjust Poster'}</h2>
+          <button class="btn btn-sm" data-action="close-modal">✕ Close</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="field-row">
+            <div class="field">
+              <label class="label">Destination Tab</label>
+              <select id="ed-tab" class="select">
+                ${tabs.map(t => `<option value="${esc(t.id)}" ${t.id === targetTab.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}
+              </select>
+            </div>
+            ${targetTab.hasSubTabs ? `
+              <div class="field">
+                <label class="label">Sub-Tab / Group</label>
+                <select id="ed-subtab" class="select">
+                  ${targetTab.subTabs.map(s => `<option value="${esc(s.id)}" ${s.id === d.subTabId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+                </select>
+              </div>
+            ` : `
+              <div class="field">
+                <label class="label">Title</label>
+                <input id="ed-title" class="input" value="${esc(d.title)}" />
+              </div>
+            `}
+          </div>
+
+          ${targetTab.hasSubTabs ? `
+            <div class="field">
+              <label class="label">Title</label>
+              <input id="ed-title" class="input" value="${esc(d.title)}" />
+            </div>
+          ` : ''}
+
+          ${!isTextOnly ? `
+            <div class="poster-editor-grid" style="margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--border);">
+              <div class="crop-stage-wrap">
+                <div
+                  id="crop-stage"
+                  class="crop-stage ${ratio === '16/9' ? 'ratio-wide' : ''}"
+                  style="aspect-ratio:${esc(ratio)};"
+                  title="Drag to reposition"
+                >
+                  ${d.posterUrl
+                    ? `<img id="crop-preview-img" class="poster-img ${d.hdSharpen ? 'hd-sharpen' : ''} ${d.themeGrade ? 'theme-grade' : ''}" src="${esc(d.posterUrl)}" alt="" style="${posterTransformStyle(d.posterCrop)}" />`
+                    : `<div class="poster-fallback">Paste HD poster URL or pick from Google Images</div>`
+                  }
+                  <span id="crop-res-badge" class="crop-res-badge">—</span>
+                </div>
+                <div style="font-size:11.5px;color:var(--text-dim);text-align:center;margin-top:6px;">
+                  Drag to reposition · ${esc(ratio)}
+                </div>
+              </div>
+
+              <div>
+                <label class="label">Aspect Ratio ${d.isYouTube ? '(YouTube defaults to 16:9 Thumbnail)' : '(Movies/Shows/Docs default to 2:3 Poster)'}</label>
+                <div class="chip-group" style="margin-bottom:12px;">
+                  ${ASPECT_RATIOS.map(ar => `
+                    <button
+                      type="button"
+                      class="chip ${ratio === ar.id ? 'active' : ''}"
+                      data-action="set-editor-ratio"
+                      data-ratio="${ar.id}"
+                    >${ar.label}</button>
+                  `).join('')}
+                </div>
+
+                <label class="label">Poster Picker &amp; HD Quality</label>
+                ${d.posterCandidates.length > 0 ? `
+                  <div class="candidate-strip">
+                    ${d.posterCandidates.map((url, i) => `
+                      <img class="candidate-thumb ${url === d.posterUrl ? 'active' : ''}" src="${esc(url)}" data-action="pick-poster-candidate" data-idx="${i}" alt="" />
+                    `).join('')}
+                  </div>
+                ` : ''}
+
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+                  <a class="btn btn-sm" href="${esc(buildGoogleImagesHdUrl(d.title))}" target="_blank" rel="noopener noreferrer">Google Images HD (Exact Title) ↗</a>
+                  <a class="btn btn-sm" href="${esc(buildGoogleImagesHdUrl(d.title, isBook ? 'book cover' : 'poster'))}" target="_blank" rel="noopener noreferrer">+ ${isBook ? 'Book Cover' : 'Poster'} ↗</a>
+                  <label class="btn btn-sm" style="margin:0;">
+                    Upload File
+                    <input id="ed-poster-file" type="file" accept="image/*" class="hidden" />
+                  </label>
+                </div>
+
+                <div class="field">
+                  <input id="ed-poster-url" class="input" placeholder="Paste HD image URL (auto-upgrades CDN thumbnails)..." value="${esc(d.posterUrl)}" />
+                </div>
+
+                <div class="slider-row">
+                  <span>Zoom</span>
+                  <input id="ed-zoom" type="range" min="100" max="250" value="${d.posterCrop.zoom}" />
+                  <span id="ed-zoom-val">${d.posterCrop.zoom}%</span>
+                </div>
+                <div class="slider-row">
+                  <span>Left / Right</span>
+                  <input id="ed-pan-x" type="range" min="0" max="100" value="${d.posterCrop.x}" />
+                  <span id="ed-pan-x-val">${d.posterCrop.x}%</span>
+                </div>
+                <div class="slider-row">
+                  <span>Up / Down</span>
+                  <input id="ed-pan-y" type="range" min="0" max="100" value="${d.posterCrop.y}" />
+                  <span id="ed-pan-y-val">${d.posterCrop.y}%</span>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12.5px;">
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                    <input id="ed-hd-sharpen" type="checkbox" ${d.hdSharpen ? 'checked' : ''} /> HD Sharpen
+                  </label>
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                    <input id="ed-theme-grade" type="checkbox" ${d.themeGrade ? 'checked' : ''} /> Match Theme
+                  </label>
+                  <button class="btn btn-sm" data-action="reset-crop">Reset Crop</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="auto-meta-box">
+              <div class="auto-meta-header">
+                <strong>${ui.editorEnriching ? 'Extracting metadata from internet / APIs...' : 'Auto-Extracted from Source / Internet'}</strong>
+                <button class="btn btn-sm" data-action="refresh-editor-meta" ${ui.editorEnriching ? 'disabled' : ''}>↻ Re-extract</button>
+              </div>
+              ${isBook ? `
+                <div class="meta-pill-row" style="margin-bottom:8px;">
+                  <span class="meta-pill">Author: ${esc(d.author || '—')}</span>
+                  <span class="meta-pill">Pages: ${esc(d.pages || '—')}</span>
+                  ${d.originalLanguage ? `<span class="meta-pill">${esc(d.originalLanguage)}</span>` : ''}
+                </div>
+                <div class="section-label-row" style="margin-top:6px;">
+                  <div class="detail-section-label">Description</div>
+                  <div class="inline-meta-actions">
+                    <button type="button" class="meta-mini-btn" data-action="start-desc-edit" data-scope="editor">Edit</button>
+                    ${d.description ? `<button type="button" class="meta-mini-btn danger" data-action="remove-desc" data-scope="editor">Remove</button>` : ''}
+                  </div>
+                </div>
+                ${renderDescriptionBlockHtml(d.description, 'editor')}
+              ` : `
+                <div class="meta-pill-row" style="margin-bottom:8px;">
+                  <span class="meta-pill">Language: ${esc(d.originalLanguage || 'Detecting...')}</span>
+                  ${(d.genres || []).map(g => `<span class="meta-pill">${esc(g)}</span>`).join('')}
+                </div>
+                <div class="section-label-row" style="margin-top:6px;">
+                  <div class="detail-section-label">Description</div>
+                  <div class="inline-meta-actions">
+                    <button type="button" class="meta-mini-btn" data-action="start-desc-edit" data-scope="editor">Edit</button>
+                    ${d.description ? `<button type="button" class="meta-mini-btn danger" data-action="remove-desc" data-scope="editor">Remove</button>` : ''}
+                  </div>
+                </div>
+                ${renderDescriptionBlockHtml(d.description, 'editor')}
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+                  <span style="font-size:11.5px;color:var(--text-dim);text-transform:uppercase;font-weight:700;">OTT:</span>
+                  <div class="ott-icons-row">${renderOttIconsHtml(d.ottPlatforms)}</div>
+                </div>
+                <div class="section-label-row" style="margin-top:6px;">
+                  <div class="detail-section-label">Cast (${(d.cast || []).length})</div>
+                  <div class="inline-meta-actions">
+                    ${(d.cast || []).length ? `<button type="button" class="meta-mini-btn danger" data-action="clear-all-cast" data-scope="editor">Remove All</button>` : ''}
+                  </div>
+                </div>
+                <div class="cast-column" style="max-height:160px;">
+                  ${renderCastListHtml(d.cast, 'editor')}
+                </div>
+              `}
+            </div>
+          ` : `
+            <div class="field">
+              <label class="label">YouTube Video / Playlist or Lecture URL</label>
+              <input id="ed-source-url" class="input" placeholder="https://www.youtube.com/playlist?list=... or lecture URL" value="${esc(d.sourceUrl)}" />
+            </div>
+          `}
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn" data-action="close-modal">Cancel</button>
+          <button class="btn btn-primary" data-action="save-editor">${ui.editorEditingId ? 'Save Changes' : `Add to ${esc(targetTab.name)}`}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function bindEditorLiveEvents() {
+  if (ui.cropCleanup) {
+    ui.cropCleanup();
+    ui.cropCleanup = null;
+  }
+  const d = ui.editorDraft;
+  if (!d) return;
+
+  document.getElementById('ed-tab')?.addEventListener('change', (e) => {
+    syncEditorInputsToDraft();
+    const newTab = store.getTab(e.target.value);
+    d.tabId = newTab.id;
+    d.subTabId = newTab.hasSubTabs ? (newTab.subTabs[0]?.id || null) : null;
+    renderModal();
+  });
+
+  const updatePreviewImg = () => {
+    const img = document.getElementById('crop-preview-img');
+    if (img) {
+      img.style.cssText = posterTransformStyle(d.posterCrop);
+      img.classList.toggle('hd-sharpen', Boolean(d.hdSharpen));
+      img.classList.toggle('theme-grade', Boolean(d.themeGrade));
+    }
+    const zv = document.getElementById('ed-zoom-val');
+    const xv = document.getElementById('ed-pan-x-val');
+    const yv = document.getElementById('ed-pan-y-val');
+    if (zv) zv.textContent = `${d.posterCrop.zoom}%`;
+    if (xv) xv.textContent = `${d.posterCrop.x}%`;
+    if (yv) yv.textContent = `${d.posterCrop.y}%`;
+    const xs = document.getElementById('ed-pan-x');
+    const ys = document.getElementById('ed-pan-y');
+    if (xs) xs.value = d.posterCrop.x;
+    if (ys) ys.value = d.posterCrop.y;
+  };
+
+  const previewImg = document.getElementById('crop-preview-img');
+  const resBadge = document.getElementById('crop-res-badge');
+  if (previewImg && resBadge) {
+    const showRes = () => {
+      if (previewImg.naturalWidth > 0) {
+        resBadge.textContent = `${previewImg.naturalWidth}×${previewImg.naturalHeight}`;
+      }
+    };
+    previewImg.addEventListener('load', showRes);
+    showRes();
+  }
+
+  const stage = document.getElementById('crop-stage');
+  if (stage) {
+    ui.cropCleanup = bindCropDrag(stage, () => d.posterCrop, ({ x, y }) => {
+      d.posterCrop.x = x;
+      d.posterCrop.y = y;
+      updatePreviewImg();
+    });
+  }
+
+  document.getElementById('ed-zoom')?.addEventListener('input', (e) => {
+    d.posterCrop.zoom = Number(e.target.value);
+    updatePreviewImg();
+  });
+  document.getElementById('ed-pan-x')?.addEventListener('input', (e) => {
+    d.posterCrop.x = Number(e.target.value);
+    updatePreviewImg();
+  });
+  document.getElementById('ed-pan-y')?.addEventListener('input', (e) => {
+    d.posterCrop.y = Number(e.target.value);
+    updatePreviewImg();
+  });
+  document.getElementById('ed-hd-sharpen')?.addEventListener('change', (e) => {
+    d.hdSharpen = e.target.checked;
+    updatePreviewImg();
+  });
+  document.getElementById('ed-theme-grade')?.addEventListener('change', (e) => {
+    d.themeGrade = e.target.checked;
+    updatePreviewImg();
+  });
+
+  document.getElementById('ed-poster-url')?.addEventListener('change', (e) => {
+    syncEditorInputsToDraft();
+    d.posterUrl = upgradePosterUrlToHD(e.target.value);
+    renderModal();
+  });
+
+  document.getElementById('ed-poster-file')?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    syncEditorInputsToDraft();
+    const reader = new FileReader();
+    reader.onload = () => {
+      d.posterUrl = String(reader.result || '');
+      renderModal();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function syncEditorInputsToDraft() {
+  const d = ui.editorDraft;
+  if (!d) return;
+  const val = (id) => document.getElementById(id)?.value;
+  if (val('ed-title') !== undefined) d.title = val('ed-title').trim();
+  if (val('ed-subtab') !== undefined) d.subTabId = val('ed-subtab');
+  if (val('ed-source-url') !== undefined) {
+    d.sourceUrl = val('ed-source-url').trim();
+    const urlCheck = detectDirectUrl(d.sourceUrl);
+    d.isYouTube = Boolean(urlCheck?.isYouTube);
+    d.isPlaylist = Boolean(urlCheck?.isPlaylist);
+  }
+  if (val('ed-poster-url') !== undefined) {
+    d.posterUrl = upgradePosterUrlToHD(val('ed-poster-url'));
+  }
+}
+
+function saveEditorModal() {
+  syncEditorInputsToDraft();
+  const d = ui.editorDraft;
+  if (!d || !d.title) {
+    showToast('Please enter a title.');
+    return;
+  }
+  if (ui.editorEditingId) {
+    store.updateItem(ui.editorEditingId, d);
+    showToast(`Updated "${d.title}"`);
+  } else {
+    store.addItem(d);
+    const tab = store.getTab(d.tabId);
+    showToast(`Added "${d.title}" to ${tab?.name || 'Watchlist'}`);
+  }
+  closeModal();
+  renderStage();
+}
+
+// ==========================================================================
+// Settings Modal (Versions, Tabs + Sub-Tabs, Keyboard, APIs, Import/Export)
+// ==========================================================================
+function openSettingsModal(section = 'versions') {
+  ui.modal = 'settings';
+  ui.settingsSection = section;
+  renderModal();
+}
+
+function renderSettingsModalHtml() {
+  const { tabs, settings } = store.getState();
+  const sec = ui.settingsSection;
+
+  const navItems = [
+    { id: 'versions', label: 'Versions & Motion' },
+    { id: 'tabs',     label: 'Tabs & Sub-Tabs' },
+    { id: 'keyboard', label: 'Keyboard' },
+    { id: 'apis',     label: 'APIs' },
+    { id: 'data',     label: 'Import / Export' }
+  ];
+
+  let bodyHtml = '';
+
+  if (sec === 'versions') {
+    bodyHtml = `
+      <div class="settings-card">
+        <label class="label">UI Version Switcher</label>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
+          ${['v1', 'v2', 'v3', 'v4'].map((v, idx) => `
+            <button class="btn ${settings.uiVersion === v ? 'btn-primary' : ''}" data-action="set-ui-version" data-version="${v}">
+              Version ${idx + 1} ${idx === 0 ? '(Foundation)' : idx === 1 ? '(Cinema Glow)' : idx === 2 ? '(Light)' : '(Custom Slot)'}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <label class="label">Page &amp; Tab Transition Preset</label>
+        <div class="chip-group">
+          ${[
+            { id: 'fade-slide', label: 'Fade Slide' },
+            { id: 'zoom-morph', label: 'Zoom Morph' },
+            { id: 'curtain', label: 'Curtain Wipe' },
+            { id: 'none', label: 'Instant (None)' }
+          ].map(p => `
+            <button class="chip ${settings.transitionPreset === p.id ? 'active' : ''}" data-action="set-transition-preset" data-preset="${p.id}">
+              ${p.label}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <label class="label">Poster Card Size</label>
+        <div class="chip-group">
+          ${['small', 'medium', 'large'].map(sz => `
+            <button class="chip ${settings.cardSize === sz ? 'active' : ''}" data-action="set-card-size" data-size="${sz}">
+              ${sz.charAt(0).toUpperCase() + sz.slice(1)}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  } else if (sec === 'tabs') {
+    bodyHtml = `
+      <div class="settings-card">
+        <label class="label">Create New Tab</label>
+        <div class="field">
+          <input id="new-tab-name" class="input" placeholder="Tab name (e.g. Anime, Short Films, Research...)" />
+        </div>
+        <div class="field-row">
+          <div class="field" style="margin-bottom:0;">
+            <label class="label">Sub-Tabs Option</label>
+            <select id="new-tab-submode" class="select">
+              <option value="without">Without sub-tabs (standard)</option>
+              <option value="with">With sub-tabs / groups (like Intellect)</option>
+            </select>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label class="label">Card Format</label>
+            <select id="new-tab-type" class="select">
+              <option value="media">Poster + Auto-Extracted Details (Movies/Shows/Docs)</option>
+              <option value="book">Book Cover + Book Details</option>
+              <option value="comic">Comic Poster + YouTube Support</option>
+              <option value="text">Text-Only Blocks (Intellect / Links)</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <button class="btn btn-primary btn-sm" data-action="create-new-tab">+ Create Tab</button>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <label class="label">Manage Tabs &amp; Sub-Tabs</label>
+        ${tabs.map((t, idx) => `
+          <div class="tab-manage-row">
+            <input class="input" style="flex:1;min-width:130px;padding:6px 10px;" value="${esc(t.name)}" data-action="rename-tab-input" data-tab-id="${esc(t.id)}" />
+            <span class="source-tag">${t.hasSubTabs ? 'sub-tabs' : 'flat'}</span>
+            <button class="btn btn-sm" data-action="move-tab" data-tab-id="${esc(t.id)}" data-dir="-1" ${idx === 0 ? 'disabled' : ''}>↑</button>
+            <button class="btn btn-sm" data-action="move-tab" data-tab-id="${esc(t.id)}" data-dir="1" ${idx === tabs.length - 1 ? 'disabled' : ''}>↓</button>
+            ${tabs.length > 1 ? `<button class="btn btn-danger btn-sm" data-action="confirm-delete-tab" data-tab-id="${esc(t.id)}">Delete</button>` : ''}
+
+            ${t.hasSubTabs ? `
+              <div class="subtab-manage-box">
+                <span style="font-size:11.5px;color:var(--text-dim);">Sub-tabs:</span>
+                ${t.subTabs.map(st => `
+                  <span class="subtab-manage-chip">
+                    <span>${esc(st.name)}</span>
+                    ${t.subTabs.length > 1 ? `
+                      <button
+                        title="Delete sub-tab"
+                        style="color:var(--text-dim);font-size:11px;"
+                        data-action="delete-subtab-by-id"
+                        data-tab-id="${esc(t.id)}"
+                        data-subtab-id="${esc(st.id)}"
+                      >✕</button>
+                    ` : ''}
+                  </span>
+                `).join('')}
+                <button class="btn btn-sm" style="padding:3px 8px;font-size:11.5px;" data-action="create-subtab-for-tab" data-tab-id="${esc(t.id)}">+ Add Sub-Tab</button>
+              </div>
+            ` : ''}
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } else if (sec === 'keyboard') {
+    bodyHtml = `
+      <div class="settings-card">
+        <label style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;">
+          <span><strong>Quick-Jump Tab Typing</strong><br/><span style="font-size:12.5px;color:var(--text-muted);">Landing page only: type starting letter(s) of any tab, then press Enter to jump</span></span>
+          <input id="set-quickjump" type="checkbox" ${settings.quickJumpEnabled ? 'checked' : ''} />
+        </label>
+      </div>
+      <div class="settings-card" style="font-size:13px;color:var(--text-muted);display:flex;flex-direction:column;gap:8px;">
+        <div><code class="source-tag">a–z</code> Highlight tab matching typed prefix (repeats cycle same letter)</div>
+        <div><code class="source-tag">Enter</code> Open highlighted tab</div>
+        <div><code class="source-tag">← / →</code> Nudge highlighted tab selection</div>
+        <div><code class="source-tag">/</code> Focus Landing Page universal search bar</div>
+        <div><code class="source-tag">Esc</code> Close modal, clear quick-jump, or return to Home from any tab</div>
+      </div>
+    `;
+  } else if (sec === 'apis') {
+    bodyHtml = `
+      <div class="settings-card" style="font-size:12.5px;color:var(--text-muted);">
+        <strong style="color:var(--text);">Always Active (Keyless):</strong> iTunes (Movies, TV, Music), TVMaze (Shows + Cast Photos), Google Books, Open Library, Jikan (Anime &amp; Manga), Wikipedia + Wikidata (Language, Description, Cast Photos), YouTube Link &amp; Playlist Parser.
+      </div>
+      <div class="settings-card">
+        <div class="field-row">
+          <div class="field">
+            <label class="label">TMDB API Key (Best for Cast Photos, Original Language &amp; OTT Icons)</label>
+            <input id="api-tmdb" class="input" placeholder="Paste TMDB v3 API key..." value="${esc(settings.apis.tmdbKey)}" />
+          </div>
+          <div class="field">
+            <label class="label">OTT Region Code</label>
+            <select id="api-region" class="select">
+              ${['IN', 'US', 'GB', 'CA', 'AU', 'JP', 'KR', 'DE', 'FR'].map(r => `
+                <option value="${r}" ${settings.region === r ? 'selected' : ''}>${r}</option>
+              `).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="label">OMDb API Key (optional)</label>
+          <input id="api-omdb" class="input" placeholder="Paste OMDb API key..." value="${esc(settings.apis.omdbKey)}" />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label class="label">Google Custom Search API Key (optional)</label>
+            <input id="api-gcse-key" class="input" placeholder="Google CSE API Key..." value="${esc(settings.apis.googleCseKey)}" />
+          </div>
+          <div class="field">
+            <label class="label">Google Search Engine ID (CX)</label>
+            <input id="api-gcse-cx" class="input" placeholder="CX ID..." value="${esc(settings.apis.googleCseCx)}" />
+          </div>
+        </div>
+        <div class="field">
+          <label class="label">Google Books API Key (optional)</label>
+          <input id="api-gbooks" class="input" placeholder="Optional Google Books API key..." value="${esc(settings.apis.googleBooksKey)}" />
+        </div>
+        <button class="btn btn-primary btn-sm" data-action="save-apis">Save API Configuration</button>
+      </div>
+    `;
+  } else if (sec === 'data') {
+    bodyHtml = `
+      <div class="settings-card" style="display:flex;flex-wrap:wrap;gap:10px;">
+        <button class="btn btn-primary btn-sm" data-action="export-json">Export JSON Backup</button>
+        <label class="btn btn-sm" style="margin:0;">
+          Import JSON (Replace)
+          <input id="import-json-replace" type="file" accept="application/json" class="hidden" />
+        </label>
+        <label class="btn btn-sm" style="margin:0;">
+          Import JSON (Merge)
+          <input id="import-json-merge" type="file" accept="application/json" class="hidden" />
+        </label>
+        <button class="btn btn-sm" data-action="download-html">Download index.html</button>
+      </div>
+      <div class="settings-card">
+        <label class="label">Danger Zone</label>
+        <button class="btn btn-danger btn-sm" data-action="confirm-reset-all">Reset All Watchlist Data</button>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="modal-backdrop" data-action="close-modal-backdrop">
+      <div class="modal-card wide">
+        <div class="modal-header">
+          <h2 class="modal-title">Settings</h2>
+          <button class="btn btn-sm" data-action="close-modal">✕ Close</button>
+        </div>
+        <div class="modal-body">
+          <div class="settings-layout">
+            <div class="settings-nav">
+              ${navItems.map(n => `
+                <button class="settings-nav-btn ${sec === n.id ? 'active' : ''}" data-action="switch-settings-sec" data-section="${n.id}">
+                  ${n.label}
+                </button>
+              `).join('')}
+            </div>
+            <div>${bodyHtml}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function bindSettingsLiveEvents() {
+  document.getElementById('set-quickjump')?.addEventListener('change', (e) => {
+    store.updateSettings({ quickJumpEnabled: e.target.checked });
+    showToast(`Quick-jump ${e.target.checked ? 'enabled' : 'disabled'}`);
+  });
+
+  document.querySelectorAll('[data-action="rename-tab-input"]').forEach(inp => {
+    inp.addEventListener('change', (e) => {
+      store.renameTab(e.target.dataset.tabId, e.target.value);
+      renderStage();
+      showToast('Tab renamed');
+    });
+  });
+
+  const handleImport = (mode) => (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        store.importJSON(String(reader.result || ''), mode);
+        applyVisualSettings();
+        renderStage();
+        renderModal();
+        showToast(`Imported backup (${mode})`);
+      } catch {
+        showToast('Invalid JSON backup file');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  document.getElementById('import-json-replace')?.addEventListener('change', handleImport('replace'));
+  document.getElementById('import-json-merge')?.addEventListener('change', handleImport('merge'));
+}
+
+// ==========================================================================
+// In-Page Confirmation / Prompt Modal
+// ==========================================================================
+function openConfirmModal({ title, message, confirmLabel = 'Confirm', danger = false, inputPlaceholder = null, inputDefault = '', onConfirm }) {
+  ui.modal = 'confirm';
+  ui.confirmPayload = { title, message, confirmLabel, danger, inputPlaceholder, inputDefault, onConfirm };
+  renderModal();
+}
+
+function renderConfirmModalHtml() {
+  const c = ui.confirmPayload;
+  if (!c) return '';
+  return `
+    <div class="modal-backdrop" data-action="close-modal-backdrop">
+      <div class="modal-card" style="max-width:440px;">
+        <div class="modal-header">
+          <h2 class="modal-title">${esc(c.title)}</h2>
+          <button class="btn btn-sm" data-action="close-modal">✕</button>
+        </div>
+        <div class="modal-body">
+          ${c.message ? `<p style="margin:0 0 12px;color:var(--text-muted);font-size:14px;">${esc(c.message)}</p>` : ''}
+          ${c.inputPlaceholder !== null ? `<input id="confirm-prompt-input" class="input" placeholder="${esc(c.inputPlaceholder)}" value="${esc(c.inputDefault)}" />` : ''}
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-sm" data-action="close-modal">Cancel</button>
+          <button class="btn btn-sm ${c.danger ? 'btn-danger' : 'btn-primary'}" data-action="execute-confirm">${esc(c.confirmLabel)}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ==========================================================================
+// Modal Dispatcher
+// ==========================================================================
+function renderModal() {
+  if (ui.cropCleanup) {
+    ui.cropCleanup();
+    ui.cropCleanup = null;
+  }
+
+  if (!ui.modal) {
+    modalRoot.innerHTML = '';
+    return;
+  }
+
+  if (ui.modal === 'detail') {
+    modalRoot.innerHTML = renderDetailModalHtml();
+  } else if (ui.modal === 'editor') {
+    modalRoot.innerHTML = renderEditorModalHtml();
+    bindEditorLiveEvents();
+  } else if (ui.modal === 'settings') {
+    modalRoot.innerHTML = renderSettingsModalHtml();
+    bindSettingsLiveEvents();
+  } else if (ui.modal === 'confirm') {
+    modalRoot.innerHTML = renderConfirmModalHtml();
+    document.getElementById('confirm-prompt-input')?.focus();
+  }
+}
+
+function closeModal() {
+  if (ui.cropCleanup) {
+    ui.cropCleanup();
+    ui.cropCleanup = null;
+  }
+  ui.modal = null;
+  ui.editorDraft = null;
+  ui.editorEditingId = null;
+  ui.detailItemId = null;
+  ui.editingDescTarget = null;
+  ui.editingCastTarget = null;
+  ui.confirmPayload = null;
+  modalRoot.innerHTML = '';
+}
+
+// ==========================================================================
+// Global Event Delegation
+// ==========================================================================
+document.addEventListener('click', async (e) => {
+  const target = e.target.closest('[data-action]');
+  if (!target) return;
+  const action = target.dataset.action;
+
+  if (action === 'close-modal-backdrop' && e.target !== target) return;
+
+  switch (action) {
+    case 'go-home':
+      navigateToLanding();
+      break;
+    case 'open-tab':
+      navigateToTab(target.dataset.tabId);
+      break;
+    case 'open-settings':
+      openSettingsModal(target.dataset.section || 'versions');
+      break;
+    case 'close-modal':
+    case 'close-modal-backdrop':
+      closeModal();
+      break;
+    case 'clear-search':
+      ui.searchQuery = '';
+      ui.searchResults = [];
+      ui.searchStats = [];
+      renderLanding();
+      document.getElementById('universal-search-input')?.focus();
+      break;
+    case 'trigger-search':
+      executeSearchNow();
+      break;
+    case 'pick-search-result': {
+      const idx = Number(target.dataset.resultIdx);
+      const item = ui.searchResults[idx];
+      if (item) openAddEditorFromResult(item);
+      break;
+    }
+    case 'add-manual-from-query': {
+      const q = ui.searchQuery.trim();
+      const urlInfo = detectDirectUrl(q);
+      openAddEditorFromResult({
+        title: urlInfo ? '' : q,
+        sourceUrl: urlInfo ? q : '',
+        isYouTube: Boolean(urlInfo?.isYouTube),
+        isPlaylist: Boolean(urlInfo?.isPlaylist),
+        sourceProvider: 'Manual'
+      });
+      break;
+    }
+    case 'add-item-in-tab':
+      openAddEditorFromResult({ title: '', sourceProvider: 'Manual' }, ui.activeTabId);
+      break;
+    case 'select-subtab':
+      ui.activeSubTabId = target.dataset.subtabId;
+      renderTabView();
+      break;
+    case 'create-subtab-inline':
+    case 'create-subtab-for-tab': {
+      const targetTabId = target.dataset.tabId || ui.activeTabId;
+      const returnToSettings = action === 'create-subtab-for-tab';
+      openConfirmModal({
+        title: 'Create New Sub-Tab',
+        message: 'Enter a name for the new sub-tab / group:',
+        confirmLabel: 'Create Sub-Tab',
+        inputPlaceholder: 'e.g. Physics, Philosophy, Podcasts...',
+        onConfirm: (val) => {
+          const sub = store.createSubTab(targetTabId, val);
+          if (sub) {
+            if (ui.activeTabId === targetTabId) ui.activeSubTabId = sub.id;
+            renderStage();
+            if (returnToSettings) openSettingsModal('tabs');
+            showToast(`Created sub-tab "${sub.name}"`);
+          }
+        }
+      });
+      break;
+    }
+    case 'rename-active-subtab': {
+      const tab = store.getTab(ui.activeTabId);
+      const cur = tab?.subTabs.find(s => s.id === ui.activeSubTabId);
+      if (!cur) break;
+      openConfirmModal({
+        title: 'Rename Sub-Tab',
+        confirmLabel: 'Save Name',
+        inputPlaceholder: 'Sub-tab name',
+        inputDefault: cur.name,
+        onConfirm: (val) => {
+          store.renameSubTab(ui.activeTabId, cur.id, val);
+          renderTabView();
+        }
+      });
+      break;
+    }
+    case 'delete-subtab-by-id': {
+      const tabId = target.dataset.tabId;
+      const subId = target.dataset.subtabId;
+      const tab = store.getTab(tabId);
+      const cur = tab?.subTabs.find(s => s.id === subId);
+      if (!cur) break;
+      const wasSettings = ui.modal === 'settings';
+      openConfirmModal({
+        title: `Delete sub-tab "${cur.name}"?`,
+        message: 'Items inside this sub-tab will be moved to the first remaining sub-tab.',
+        confirmLabel: 'Delete Sub-Tab',
+        danger: true,
+        onConfirm: () => {
+          store.deleteSubTab(tabId, subId);
+          if (ui.activeSubTabId === subId) ui.activeSubTabId = 'all';
+          renderStage();
+          if (wasSettings) openSettingsModal('tabs');
+          showToast('Sub-tab deleted');
+        }
+      });
+      break;
+    }
+    case 'open-detail':
+      openDetailModal(target.dataset.itemId);
+      break;
+    case 'edit-item':
+      openEditModalForExisting(target.dataset.itemId);
+      break;
+    case 'refresh-detail-meta': {
+      const item = store.getItem(target.dataset.itemId);
+      if (!item) break;
+      ui.detailRefreshing = true;
+      renderModal();
+      const { settings } = store.getState();
+      const enriched = await enrichItemDetails(item, { apis: settings.apis, region: settings.region });
+      store.updateItem(item.id, {
+        description: enriched.description || item.description,
+        genres: enriched.genres?.length ? enriched.genres : item.genres,
+        originalLanguage: enriched.originalLanguage || item.originalLanguage,
+        cast: enriched.cast?.length ? enriched.cast : item.cast,
+        ottPlatforms: enriched.ottPlatforms?.length ? enriched.ottPlatforms : item.ottPlatforms,
+        tmdbId: enriched.tmdbId || item.tmdbId,
+        tmdbType: enriched.tmdbType || item.tmdbType
+      });
+      ui.detailRefreshing = false;
+      if (ui.modal === 'detail') renderModal();
+      showToast('Metadata refreshed from web/API');
+      break;
+    }
+    case 'refresh-editor-meta': {
+      if (!ui.editorDraft) break;
+      syncEditorInputsToDraft();
+      ui.editorEnriching = true;
+      renderModal();
+      const { settings } = store.getState();
+      const enriched = await enrichItemDetails(ui.editorDraft, { apis: settings.apis, region: settings.region });
+      if (ui.modal === 'editor' && ui.editorDraft) {
+        if (enriched.description) ui.editorDraft.description = enriched.description;
+        if (enriched.genres?.length) ui.editorDraft.genres = enriched.genres;
+        if (enriched.originalLanguage) ui.editorDraft.originalLanguage = enriched.originalLanguage;
+        if (enriched.cast?.length) ui.editorDraft.cast = enriched.cast;
+        if (enriched.ottPlatforms?.length) ui.editorDraft.ottPlatforms = enriched.ottPlatforms;
+        if (enriched.tmdbId) {
+          ui.editorDraft.tmdbId = enriched.tmdbId;
+          ui.editorDraft.tmdbType = enriched.tmdbType;
+        }
+      }
+      ui.editorEnriching = false;
+      if (ui.modal === 'editor') renderModal();
+      break;
+    }
+    case 'confirm-delete-item': {
+      const item = store.getItem(target.dataset.itemId);
+      if (!item) break;
+      openConfirmModal({
+        title: `Remove "${item.title}"?`,
+        message: 'This item will be removed from your watchlist.',
+        confirmLabel: 'Remove',
+        danger: true,
+        onConfirm: () => {
+          store.deleteItem(item.id);
+          renderStage();
+          showToast('Item removed');
+        }
+      });
+      break;
+    }
+    case 'set-editor-ratio':
+      if (ui.editorDraft) {
+        syncEditorInputsToDraft();
+        ui.editorDraft.aspectRatio = target.dataset.ratio;
+        renderModal();
+      }
+      break;
+    case 'pick-poster-candidate': {
+      const idx = Number(target.dataset.idx);
+      if (ui.editorDraft && ui.editorDraft.posterCandidates[idx]) {
+        syncEditorInputsToDraft();
+        ui.editorDraft.posterUrl = ui.editorDraft.posterCandidates[idx];
+        renderModal();
+      }
+      break;
+    }
+    case 'start-desc-edit':
+      if (target.dataset.scope === 'editor') syncEditorInputsToDraft();
+      ui.editingDescTarget = target.dataset.scope;
+      renderModal();
+      document.getElementById('inline-desc-input')?.focus();
+      break;
+    case 'cancel-desc-edit':
+      ui.editingDescTarget = null;
+      renderModal();
+      break;
+    case 'save-desc-edit': {
+      const nextDesc = (document.getElementById('inline-desc-input')?.value || '').trim();
+      const scope = target.dataset.scope;
+      if (scope === 'editor' && ui.editorDraft) {
+        ui.editorDraft.description = nextDesc;
+      } else if (scope === 'detail' && ui.detailItemId) {
+        store.updateItem(ui.detailItemId, { description: nextDesc });
+      }
+      ui.editingDescTarget = null;
+      renderModal();
+      showToast('Description updated');
+      break;
+    }
+    case 'remove-desc': {
+      const scope = target.dataset.scope;
+      if (scope === 'editor' && ui.editorDraft) {
+        syncEditorInputsToDraft();
+        ui.editorDraft.description = '';
+      } else if (scope === 'detail' && ui.detailItemId) {
+        store.updateItem(ui.detailItemId, { description: '' });
+      }
+      ui.editingDescTarget = null;
+      renderModal();
+      showToast('Description removed');
+      break;
+    }
+    case 'start-cast-edit':
+      if (target.dataset.scope === 'editor') syncEditorInputsToDraft();
+      ui.editingCastTarget = { scope: target.dataset.scope, index: Number(target.dataset.idx) };
+      renderModal();
+      document.getElementById('inline-cast-name')?.focus();
+      break;
+    case 'cancel-cast-edit':
+      ui.editingCastTarget = null;
+      renderModal();
+      break;
+    case 'save-cast-edit': {
+      const scope = target.dataset.scope;
+      const idx = Number(target.dataset.idx);
+      const updatedEntry = {
+        name: (document.getElementById('inline-cast-name')?.value || '').trim(),
+        role: (document.getElementById('inline-cast-role')?.value || '').trim(),
+        photo: (document.getElementById('inline-cast-photo')?.value || '').trim()
+      };
+      if (!updatedEntry.name) {
+        showToast('Actor name cannot be empty');
+        break;
+      }
+      if (scope === 'editor' && ui.editorDraft) {
+        const list = [...(ui.editorDraft.cast || [])];
+        list[idx] = updatedEntry;
+        ui.editorDraft.cast = list;
+      } else if (scope === 'detail' && ui.detailItemId) {
+        const item = store.getItem(ui.detailItemId);
+        if (item) {
+          const list = [...(item.cast || [])];
+          list[idx] = updatedEntry;
+          store.updateItem(item.id, { cast: list });
+        }
+      }
+      ui.editingCastTarget = null;
+      renderModal();
+      showToast('Cast member updated');
+      break;
+    }
+    case 'remove-cast-member': {
+      const scope = target.dataset.scope;
+      const idx = Number(target.dataset.idx);
+      if (scope === 'editor' && ui.editorDraft) {
+        syncEditorInputsToDraft();
+        ui.editorDraft.cast = (ui.editorDraft.cast || []).filter((_, i) => i !== idx);
+      } else if (scope === 'detail' && ui.detailItemId) {
+        const item = store.getItem(ui.detailItemId);
+        if (item) {
+          store.updateItem(item.id, { cast: (item.cast || []).filter((_, i) => i !== idx) });
+        }
+      }
+      ui.editingCastTarget = null;
+      renderModal();
+      break;
+    }
+    case 'clear-all-cast': {
+      const scope = target.dataset.scope;
+      if (scope === 'editor' && ui.editorDraft) {
+        syncEditorInputsToDraft();
+        ui.editorDraft.cast = [];
+      } else if (scope === 'detail' && ui.detailItemId) {
+        store.updateItem(ui.detailItemId, { cast: [] });
+      }
+      ui.editingCastTarget = null;
+      renderModal();
+      showToast('Cast cleared');
+      break;
+    }
+    case 'reset-crop':
+      if (ui.editorDraft) {
+        syncEditorInputsToDraft();
+        ui.editorDraft.posterCrop = { zoom: 100, x: 50, y: 50 };
+        renderModal();
+      }
+      break;
+    case 'save-editor':
+      saveEditorModal();
+      break;
+    case 'switch-settings-sec':
+      ui.settingsSection = target.dataset.section;
+      renderModal();
+      break;
+    case 'set-ui-version':
+      store.updateSettings({ uiVersion: target.dataset.version });
+      applyVisualSettings();
+      renderModal();
+      showToast(`Switched to ${target.dataset.version.toUpperCase()}`);
+      break;
+    case 'set-transition-preset':
+      store.updateSettings({ transitionPreset: target.dataset.preset });
+      applyVisualSettings();
+      renderModal();
+      break;
+    case 'set-card-size':
+      store.updateSettings({ cardSize: target.dataset.size });
+      applyVisualSettings();
+      renderModal();
+      break;
+    case 'create-new-tab': {
+      const name = document.getElementById('new-tab-name')?.value.trim();
+      const hasSubTabs = document.getElementById('new-tab-submode')?.value === 'with';
+      const type = document.getElementById('new-tab-type')?.value || 'media';
+      if (!name) {
+        showToast('Enter a tab name first');
+        break;
+      }
+      store.createTab({ name, type, hasSubTabs });
+      renderStage();
+      renderModal();
+      showToast(`Created tab "${name}"`);
+      break;
+    }
+    case 'move-tab':
+      store.moveTab(target.dataset.tabId, Number(target.dataset.dir));
+      renderStage();
+      renderModal();
+      break;
+    case 'confirm-delete-tab': {
+      const tab = store.getTab(target.dataset.tabId);
+      if (!tab) break;
+      openConfirmModal({
+        title: `Delete tab "${tab.name}"?`,
+        message: 'All items inside this tab will also be deleted.',
+        confirmLabel: 'Delete Tab',
+        danger: true,
+        onConfirm: () => {
+          store.deleteTab(tab.id);
+          if (ui.activeTabId === tab.id) navigateToLanding();
+          else renderStage();
+          openSettingsModal('tabs');
+          showToast(`Deleted "${tab.name}"`);
+        }
+      });
+      break;
+    }
+    case 'save-apis':
+      store.updateSettings({
+        region: document.getElementById('api-region')?.value || 'IN',
+        apis: {
+          tmdbKey: document.getElementById('api-tmdb')?.value.trim() || '',
+          omdbKey: document.getElementById('api-omdb')?.value.trim() || '',
+          googleCseKey: document.getElementById('api-gcse-key')?.value.trim() || '',
+          googleCseCx: document.getElementById('api-gcse-cx')?.value.trim() || '',
+          googleBooksKey: document.getElementById('api-gbooks')?.value.trim() || ''
+        }
+      });
+      renderStage();
+      showToast('API settings saved locally');
+      break;
+    case 'export-json': {
+      const blob = new Blob([store.exportJSON()], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `twenty4-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported JSON backup');
+      break;
+    }
+    case 'download-html': {
+      const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Downloaded index.html');
+      break;
+    }
+    case 'confirm-reset-all':
+      openConfirmModal({
+        title: 'Reset All Data?',
+        message: 'This clears all saved items, custom tabs, and settings in localStorage.',
+        confirmLabel: 'Reset Everything',
+        danger: true,
+        onConfirm: () => {
+          store.resetAll();
+          applyVisualSettings();
+          navigateToLanding();
+          showToast('Reset complete');
+        }
+      });
+      break;
+    case 'execute-confirm': {
+      const payload = ui.confirmPayload;
+      const inputVal = document.getElementById('confirm-prompt-input')?.value;
+      closeModal();
+      payload?.onConfirm?.(inputVal);
+      break;
+    }
+  }
+});
+
+// ==========================================================================
+// Keyboard Quick-Jump & Global Shortcuts
+// ==========================================================================
+function clearQuickJump() {
+  ui.quickBuffer = '';
+  ui.quickMatchedTabId = null;
+  clearTimeout(ui.quickTimer);
+  if (quickIndicator) quickIndicator.textContent = '';
+  document.querySelectorAll('.tab-pill.quick-selected').forEach(el => el.classList.remove('quick-selected'));
+}
+
+function updateQuickJumpVisuals() {
+  document.querySelectorAll('.tab-pill').forEach(el => {
+    el.classList.toggle('quick-selected', el.dataset.tabId === ui.quickMatchedTabId);
+  });
+  if (quickIndicator) {
+    const tab = store.getTab(ui.quickMatchedTabId);
+    quickIndicator.textContent = tab ? `${tab.name} · Press Enter ↵` : '';
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (ui.modal) {
+      closeModal();
+      return;
+    }
+    if (ui.quickMatchedTabId) {
+      clearQuickJump();
+      return;
+    }
+    if (ui.route === 'tab') {
+      navigateToLanding();
+      return;
+    }
+  }
+
+  const tag = document.activeElement?.tagName;
+  if (ui.modal || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+  if (e.key === '/') {
+    e.preventDefault();
+    if (ui.route !== 'landing') navigateToLanding();
+    setTimeout(() => document.getElementById('universal-search-input')?.focus(), 40);
+    return;
+  }
+
+  if (ui.route !== 'landing') return;
+
+  const { tabs, settings } = store.getState();
+  if (!settings.quickJumpEnabled || tabs.length === 0) return;
+
+  if (e.key === 'Enter' && ui.quickMatchedTabId) {
+    e.preventDefault();
+    navigateToTab(ui.quickMatchedTabId);
+    return;
+  }
+
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    e.preventDefault();
+    const curIdx = tabs.findIndex(t => t.id === (ui.quickMatchedTabId || ui.activeTabId));
+    const step = e.key === 'ArrowRight' ? 1 : -1;
+    const nextIdx = curIdx < 0 ? 0 : (curIdx + step + tabs.length) % tabs.length;
+    ui.quickMatchedTabId = tabs[nextIdx].id;
+    updateQuickJumpVisuals();
+    return;
+  }
+
+  if (/^[a-z0-9]$/i.test(e.key)) {
+    const ch = e.key.toLowerCase();
+    clearTimeout(ui.quickTimer);
+    ui.quickTimer = setTimeout(() => { ui.quickBuffer = ''; }, 900);
+
+    if (ui.quickBuffer === ch) {
+      const matches = tabs.filter(t => t.name.toLowerCase().startsWith(ch));
+      if (matches.length > 1) {
+        const curPos = matches.findIndex(t => t.id === ui.quickMatchedTabId);
+        ui.quickMatchedTabId = matches[(curPos + 1) % matches.length].id;
+        updateQuickJumpVisuals();
+        return;
+      }
+    }
+
+    ui.quickBuffer += ch;
+    let match = tabs.find(t => t.name.toLowerCase().startsWith(ui.quickBuffer));
+    if (!match) {
+      ui.quickBuffer = ch;
+      match = tabs.find(t => t.name.toLowerCase().startsWith(ch));
+    }
+    if (match) {
+      ui.quickMatchedTabId = match.id;
+      updateQuickJumpVisuals();
+    }
+  }
+});
+
+// ==========================================================================
+// Boot
+// ==========================================================================
+applyVisualSettings();
+renderStage();
