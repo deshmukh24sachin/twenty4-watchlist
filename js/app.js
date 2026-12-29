@@ -169,6 +169,7 @@ const ui = {
   bulkRefreshStop: false,
   searchQuery: '',
   searchFilter: 'all',
+  searchTabFilter: 'all',
   searchResults: [],
   searchStats: [],
   searchLoading: false,
@@ -491,15 +492,61 @@ function renderLanding() {
   bindSearchInput();
 }
 
+function getSearchResultBucket(r) {
+  const st = r.subtype || '';
+  if (st === 'movie' || st === 'documentary') return 'movie';
+  if (st === 'tv') return 'tv';
+  if (st === 'anime') return 'anime';
+  if (st === 'franchise' || r.mediaType === 'franchise') return 'franchise';
+  if (st === 'book' || st === 'comic' || r.mediaType === 'book' || r.mediaType === 'comic') return 'book';
+  if (r.suggestedTabId === 'movies' || r.suggestedTabId === 'documentaries') return 'movie';
+  if (r.suggestedTabId === 'shows') return 'tv';
+  if (r.suggestedTabId === 'anime') return 'anime';
+  return 'other';
+}
+
 function renderSearchResultsHtml() {
   const q = ui.searchQuery.trim();
   if (!q) return '';
 
-  const rows = ui.searchResults.map((r, idx) => `
+  const indexed = ui.searchResults.map((r, idx) => ({ r, idx, bucket: getSearchResultBucket(r) }));
+  const counts = { all: indexed.length, movie: 0, tv: 0, anime: 0, franchise: 0, book: 0, other: 0 };
+  indexed.forEach(entry => { counts[entry.bucket] = (counts[entry.bucket] || 0) + 1; });
+
+  const activeFilter = (ui.searchTabFilter !== 'all' && counts[ui.searchTabFilter] > 0)
+    ? ui.searchTabFilter
+    : 'all';
+
+  const visible = activeFilter === 'all'
+    ? indexed
+    : indexed.filter(entry => entry.bucket === activeFilter);
+
+  const chipDefs = [
+    { id: 'all', label: 'All' },
+    { id: 'movie', label: 'Movies' },
+    { id: 'tv', label: 'Shows' },
+    { id: 'anime', label: 'Anime' },
+    { id: 'franchise', label: 'Franchise' },
+    { id: 'book', label: 'Books' },
+    { id: 'other', label: 'Other' }
+  ].filter(def => def.id === 'all' || counts[def.id] > 0);
+
+  const filterBarHtml = indexed.length > 1 && chipDefs.length > 2
+    ? `<div class="search-filter-bar">${chipDefs.map(def => `
+        <button class="search-filter-chip ${activeFilter === def.id ? 'active' : ''}" data-action="set-search-tab-filter" data-search-bucket="${def.id}">
+          ${def.label} (${counts[def.id]})
+        </button>`).join('')}</div>`
+    : '';
+
+  const rows = visible.map(({ r, idx }) => {
+    const ratingChip = (r.voteAverage >= 1 && (r.voteCount >= 10 || r.sourceProvider === 'TVMaze'))
+      ? `<span class="search-rating-pill">· ★ ${Number(r.voteAverage).toFixed(1)}</span>`
+      : '';
+    return `
     <div class="search-result-item">
       ${r.posterUrl
         ? `<img class="search-thumb ${r.isYouTube ? 'thumb-wide' : ''}" src="${esc(r.posterUrl)}" alt="" loading="lazy" />`
-        : `<div class="search-thumb-placeholder">${esc((r.mediaType || 'web').slice(0, 4))}</div>`
+        : `<div class="search-thumb-placeholder">${esc((r.subtype || r.mediaType || 'web').slice(0, 5))}</div>`
       }
       <div class="search-info">
         <div class="search-title">${esc(r.title)} ${r.year ? `<span style="color:var(--text-dim);font-weight:400;">(${esc(r.year)})</span>` : ''}</div>
@@ -508,16 +555,18 @@ function renderSearchResultsHtml() {
           <span>${esc(r.category)}</span>
           ${r.author ? `<span>· ${esc(r.author)}</span>` : ''}
           ${r.originalLanguage ? `<span>· ${esc(r.originalLanguage)}</span>` : ''}
+          ${ratingChip}
         </div>
       </div>
       <div class="search-actions">
         <button class="btn btn-primary btn-sm" data-action="pick-search-result" data-result-idx="${idx}">+ Add</button>
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 
   return `
     <div class="search-results-panel">
+      ${filterBarHtml}
       ${ui.searchLoading && ui.searchResults.length === 0
         ? `<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:13.5px;">Querying engines in parallel...</div>`
         : rows || `<div style="padding:18px;text-align:center;color:var(--text-muted);font-size:13.5px;">No direct matches yet. You can add manually or paste any link.</div>`
@@ -572,6 +621,7 @@ async function executeSearchNow() {
 
   if (ui.searchAbort) ui.searchAbort.abort();
   ui.searchAbort = new AbortController();
+  ui.searchTabFilter = 'all';
   ui.searchLoading = true;
   updateSearchPanelsOnly();
 
@@ -2930,6 +2980,7 @@ document.addEventListener('click', async (e) => {
       break;
     case 'clear-search':
       ui.searchQuery = '';
+      ui.searchTabFilter = 'all';
       ui.searchResults = [];
       ui.searchStats = [];
       renderLanding();
@@ -2944,6 +2995,10 @@ document.addEventListener('click', async (e) => {
       if (item) openAddEditorFromResult(item);
       break;
     }
+    case 'set-search-tab-filter':
+      ui.searchTabFilter = target.dataset.searchBucket || 'all';
+      updateSearchPanelsOnly();
+      break;
     case 'add-manual-from-query': {
       const q = ui.searchQuery.trim();
       const urlInfo = detectDirectUrl(q);
