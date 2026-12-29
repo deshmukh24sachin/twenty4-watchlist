@@ -33,6 +33,19 @@ function stripHtml(html) {
   return String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+function parseMinutesFromDuration(str) {
+  if (!str) return null;
+  const s = String(str);
+  const hrMatch = s.match(/(\d+)\s*(?:hr|h|hour)/i);
+  const minMatch = s.match(/(\d+)\s*(?:min|m)\b/i);
+  let total = 0;
+  if (hrMatch) total += Number(hrMatch[1]) * 60;
+  if (minMatch) total += Number(minMatch[1]);
+  if (total > 0) return total;
+  const plain = s.match(/^\s*(\d+)\s*$/);
+  return plain ? Number(plain[1]) : null;
+}
+
 // ==========================================================================
 // 1. URL & YouTube Video / Playlist Detection
 // ==========================================================================
@@ -377,6 +390,7 @@ async function searchTVMaze(q, signal) {
       description: stripHtml(show.summary),
       genres: Array.isArray(show.genres) ? show.genres : [],
       originalLanguage: show.language || '',
+      episodeRuntime: show.averageRuntime || show.runtime || null,
       cast: [],
       ottPlatforms: []
     };
@@ -465,7 +479,7 @@ async function searchJikan(q, type, signal) {
       year: entry.year ? String(entry.year) : (entry.published?.prop?.from?.year ? String(entry.published.prop.from.year) : ''),
       category: isManga ? 'Manga / Comic' : (entry.type || 'Anime'),
       mediaType: isManga ? 'comic' : 'media',
-      suggestedTabId: isManga ? 'comics' : (isMovie ? 'movies' : 'shows'),
+      suggestedTabId: isManga ? 'comics' : 'anime',
       sourceProvider: 'Jikan',
       posterUrl: poster,
       posterCandidates: poster ? [poster] : [],
@@ -473,6 +487,10 @@ async function searchJikan(q, type, signal) {
       description: entry.synopsis || '',
       genres: (entry.genres || []).map(g => g.name),
       originalLanguage: 'Japanese',
+      runtime: !isManga && isMovie ? parseMinutesFromDuration(entry.duration) : null,
+      episodeRuntime: !isManga && !isMovie ? parseMinutesFromDuration(entry.duration) : null,
+      episodes: !isManga && entry.episodes ? Number(entry.episodes) : null,
+      seasons: !isManga && !isMovie && entry.episodes ? 1 : null,
       author: isManga && entry.authors ? entry.authors.map(a => a.name).join(', ') : '',
       cast: [],
       ottPlatforms: []
@@ -932,6 +950,16 @@ export async function enrichItemDetails(item, { apis = {}, region = 'IN' } = {})
         enriched.genres = data.genres.map(g => g.name);
       }
       if (data.original_language) enriched.originalLanguage = formatLanguage(data.original_language);
+      if (type === 'movie') {
+        if (data.runtime) enriched.runtime = Number(data.runtime);
+      } else {
+        if (data.number_of_seasons) enriched.seasons = Number(data.number_of_seasons);
+        if (data.number_of_episodes) enriched.episodes = Number(data.number_of_episodes);
+        const epRun = (Array.isArray(data.episode_run_time) && data.episode_run_time.length)
+          ? data.episode_run_time[0]
+          : (data.last_episode_to_air?.runtime || data.next_episode_to_air?.runtime || null);
+        if (epRun) enriched.episodeRuntime = Number(epRun);
+      }
       if (data.credits?.cast?.length) {
         enriched.cast = data.credits.cast.slice(0, 12).map(c => ({
           name: c.name,
@@ -958,40 +986,68 @@ export async function enrichItemDetails(item, { apis = {}, region = 'IN' } = {})
     }
   }
 
-  // Step C: TVMaze cast WITH PHOTOS (keyless!)
-  if (enriched.tvmazeId && enriched.cast.length === 0) {
+  // Step C: TVMaze cast WITH PHOTOS + seasons/episodes/runtime (keyless!)
+  if (enriched.tvmazeId && (enriched.cast.length === 0 || !enriched.seasons || !enriched.episodes)) {
     try {
-      const castData = await fetchJsonWithTimeout(
-        `https://api.tvmaze.com/shows/${enriched.tvmazeId}/cast`,
+      const showData = await fetchJsonWithTimeout(
+        `https://api.tvmaze.com/shows/${enriched.tvmazeId}?embed[]=cast&embed[]=seasons&embed[]=episodes`,
         null,
-        4500
+        5000
       );
-      if (Array.isArray(castData)) {
-        enriched.cast = castData.slice(0, 12).map(c => ({
-          name: c.person?.name || '',
-          role: c.character?.name || '',
-          photo: c.person?.image?.medium || c.person?.image?.original || ''
-        })).filter(c => c.name);
+      if (showData) {
+        if (!enriched.episodeRuntime && (showData.averageRuntime || showData.runtime)) {
+          enriched.episodeRuntime = Number(showData.averageRuntime || showData.runtime);
+        }
+        const seasonsArr = showData._embedded?.seasons;
+        const episodesArr = showData._embedded?.episodes;
+        if (!enriched.seasons && Array.isArray(seasonsArr) && seasonsArr.length) {
+          enriched.seasons = seasonsArr.length;
+        }
+        if (!enriched.episodes && Array.isArray(episodesArr) && episodesArr.length) {
+          enriched.episodes = episodesArr.length;
+        }
+        const castData = showData._embedded?.cast;
+        if (enriched.cast.length === 0 && Array.isArray(castData)) {
+          enriched.cast = castData.slice(0, 12).map(c => ({
+            name: c.person?.name || '',
+            role: c.character?.name || '',
+            photo: c.person?.image?.medium || c.person?.image?.original || ''
+          })).filter(c => c.name);
+        }
       }
     } catch {
       // Non-fatal
     }
   }
 
-  // Step D: OMDb enrichment (if key configured)
-  if (enriched.imdbId && apis.omdbKey) {
+  // Step D: OMDb enrichment (if key configured — also pulls Runtime & totalSeasons)
+  if (apis.omdbKey && (enriched.imdbId || (!enriched.runtime && !enriched.episodeRuntime && enriched.title && enriched.mediaType !== 'book'))) {
     try {
+      const qParam = enriched.imdbId
+        ? `i=${encodeURIComponent(enriched.imdbId)}`
+        : `t=${encodeURIComponent(enriched.title)}${enriched.year ? `&y=${encodeURIComponent(enriched.year)}` : ''}`;
       const data = await fetchJsonWithTimeout(
-        `https://www.omdbapi.com/?apikey=${encodeURIComponent(apis.omdbKey)}&i=${encodeURIComponent(enriched.imdbId)}&plot=full`,
+        `https://www.omdbapi.com/?apikey=${encodeURIComponent(apis.omdbKey)}&${qParam}&plot=full`,
         null,
         4500
       );
-      if (data.Plot && data.Plot !== 'N/A' && !enriched.description) enriched.description = data.Plot;
-      if (data.Genre && data.Genre !== 'N/A' && !enriched.genres.length) {
-        enriched.genres = data.Genre.split(',').map(s => s.trim());
-      }
-      if (data.Language && data.Language !== 'N/A' && !enriched.originalLanguage) {
-        enriched.originalLanguage = data.Language.split(',')[0].trim();
+      if (data && data.Response !== 'False') {
+        if (data.Plot && data.Plot !== 'N/A' && !enriched.description) enriched.description = data.Plot;
+        if (data.Genre && data.Genre !== 'N/A' && !enriched.genres.length) {
+          enriched.genres = data.Genre.split(',').map(s => s.trim());
+        }
+        if (data.Language && data.Language !== 'N/A' && !enriched.originalLanguage) {
+          enriched.originalLanguage = data.Language.split(',')[0].trim();
+        }
+        const mins = parseMinutesFromDuration(data.Runtime);
+        if (data.Type === 'series') {
+          if (mins && !enriched.episodeRuntime) enriched.episodeRuntime = mins;
+          if (data.totalSeasons && data.totalSeasons !== 'N/A' && !enriched.seasons) {
+            enriched.seasons = Number(data.totalSeasons);
+          }
+        } else if (mins && !enriched.runtime) {
+          enriched.runtime = mins;
+        }
       }
     } catch {
       // Non-fatal

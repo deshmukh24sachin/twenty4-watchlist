@@ -7,7 +7,7 @@ import { store } from './store.js';
 import { TransitionManager } from './transitions.js';
 import { runParallelSearch, enrichItemDetails, detectDirectUrl } from './search.js';
 import { upgradePosterUrlToHD, buildGoogleImagesHdUrl, posterTransformStyle, bindCropDrag } from './poster.js';
-import { parseNotionCsv, matchCsvRowWithApis, buildStoreItemsFromCsvSession } from './csv_import.js';
+import { analyzeMultipleNotionCsvFiles, retargetCsvFileInSession, matchCsvRowWithApis, buildStoreItemsFromCsvSession } from './csv_import.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -31,6 +31,34 @@ function showToast(msg) {
   el.textContent = msg;
   container.appendChild(el);
   setTimeout(() => el.remove(), 2600);
+}
+
+function formatMinutesNice(mins) {
+  const m = Number(mins);
+  if (!m || Number.isNaN(m) || m <= 0) return '';
+  const hrs = Math.floor(m / 60);
+  const rem = Math.round(m % 60);
+  if (hrs > 0 && rem > 0) return `${hrs}h ${rem}m`;
+  if (hrs > 0) return `${hrs}h`;
+  return `${rem}m`;
+}
+
+function renderRuntimePillsHtml(item) {
+  if (!item) return '';
+  const pills = [];
+  if (item.seasons) {
+    pills.push(`${item.seasons} ${Number(item.seasons) === 1 ? 'Season' : 'Seasons'}`);
+  }
+  if (item.episodes) {
+    pills.push(`${item.episodes} ${Number(item.episodes) === 1 ? 'Episode' : 'Episodes'}`);
+  }
+  if (item.episodeRuntime) {
+    pills.push(`~${formatMinutesNice(item.episodeRuntime)} / ep`);
+  } else if (item.runtime) {
+    pills.push(formatMinutesNice(item.runtime));
+  }
+  if (!pills.length) return '';
+  return pills.map(p => `<span class="meta-pill">${esc(p)}</span>`).join('');
 }
 
 function getCombinedGenres(item) {
@@ -150,7 +178,10 @@ const ui = {
   settingsSection: 'versions',
   editorDraft: null,
   editorEditingId: null,
+  editorEditingEntryId: null,
   editorEnriching: false,
+  activeCastPerson: null, // { name, photo }
+  castBackRoute: 'landing',
   detailItemId: null,
   detailEntryId: null,       // non-null when viewing a specific movie/show inside a Franchise
   detailEditMode: false,     // toggled by footer "Edit Details" button
@@ -215,9 +246,173 @@ function navigateToTab(tabId) {
 // ==========================================================================
 // Render Main View Stage
 // ==========================================================================
+function navigateToCastPage(name, photo = '') {
+  if (!name) return;
+  if (ui.route !== 'cast') ui.castBackRoute = ui.route;
+  ui.activeCastPerson = { name: String(name).trim(), photo: String(photo || '').trim() };
+  closeModal();
+  ui.route = 'cast';
+  clearQuickJump();
+  transitions.navigate('forward', renderStage);
+}
+
+function navigateBackFromCast() {
+  ui.activeCastPerson = null;
+  if (ui.castBackRoute === 'tab' && ui.activeTabId) {
+    ui.route = 'tab';
+  } else {
+    ui.route = 'landing';
+  }
+  transitions.navigate('back', renderStage);
+}
+
 function renderStage() {
   if (ui.route === 'landing') renderLanding();
+  else if (ui.route === 'cast') renderCastPage();
   else renderTabView();
+}
+
+function renderCastPage() {
+  const person = ui.activeCastPerson;
+  if (!person) {
+    navigateToLanding();
+    return;
+  }
+  const { items, settings } = store.getState();
+  const targetName = person.name.toLowerCase();
+
+  const matches = [];
+  let bestPhoto = person.photo || '';
+
+  for (const item of items) {
+    const mode = item.listMode === 'finished' ? 'finished' : 'finish';
+    const directHit = (item.cast || []).find(c => String(c.name || '').trim().toLowerCase() === targetName);
+    if (directHit) {
+      if (!bestPhoto && directHit.photo) bestPhoto = directHit.photo;
+      matches.push({
+        itemId: item.id,
+        entryId: null,
+        title: item.title,
+        year: item.year || '',
+        posterUrl: item.posterUrl || '',
+        aspectRatio: item.aspectRatio || defaultAspectRatioForItem(item),
+        posterCrop: item.posterCrop,
+        hdSharpen: item.hdSharpen,
+        themeGrade: item.themeGrade,
+        rating: item.rating || '',
+        role: directHit.role || '',
+        listMode: mode,
+        franchiseName: ''
+      });
+    }
+    if (Array.isArray(item.franchiseEntries) && item.franchiseEntries.length) {
+      for (const en of item.franchiseEntries) {
+        const childHit = (en.cast || []).find(c => String(c.name || '').trim().toLowerCase() === targetName);
+        if (childHit) {
+          if (!bestPhoto && childHit.photo) bestPhoto = childHit.photo;
+          matches.push({
+            itemId: item.id,
+            entryId: en.id,
+            title: en.title,
+            year: en.year || '',
+            posterUrl: en.posterUrl || '',
+            aspectRatio: en.aspectRatio || '2/3',
+            posterCrop: en.posterCrop,
+            hdSharpen: item.hdSharpen,
+            themeGrade: item.themeGrade,
+            rating: en.rating || '',
+            role: childHit.role || '',
+            listMode: mode,
+            franchiseName: item.title
+          });
+        }
+      }
+    }
+  }
+
+  const finishedMatches = matches.filter(m => m.listMode === 'finished');
+  const finishMatches = matches.filter(m => m.listMode === 'finish');
+
+  const renderCastCards = (list, isFinishedGroup) => `
+    <div class="poster-grid">
+      ${list.map(m => `
+        <article
+          class="poster-card"
+          data-action="open-cast-match"
+          data-item-id="${esc(m.itemId)}"
+          data-entry-id="${esc(m.entryId || '')}"
+        >
+          <div class="poster-frame" style="aspect-ratio:${esc(m.aspectRatio)};">
+            ${isFinishedGroup && m.rating ? renderRatingBadgeHtml(m.rating, settings.ratingSystem, true) : ''}
+            ${m.posterUrl
+              ? `<img
+                  class="poster-img ${m.hdSharpen ? 'hd-sharpen' : ''} ${m.themeGrade ? 'theme-grade' : ''}"
+                  src="${esc(m.posterUrl)}"
+                  alt="${esc(m.title)}"
+                  style="${posterTransformStyle(m.posterCrop)}"
+                  loading="lazy"
+                />`
+              : `<div class="poster-fallback">${esc(m.title)}</div>`
+            }
+            ${m.franchiseName ? `<span class="poster-sub-badge">${esc(m.franchiseName)}</span>` : (m.role ? `<span class="poster-sub-badge">as ${esc(m.role)}</span>` : '')}
+          </div>
+          <div class="poster-card-title" title="${esc(m.title)}">${esc(m.title)}</div>
+        </article>
+      `).join('')}
+    </div>
+  `;
+
+  stageEl.innerHTML = `
+    <section class="view-section" data-view="cast">
+      <nav class="tab-navbar">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button class="btn btn-sm" data-action="back-from-cast">← Back</button>
+          <button class="btn btn-sm" data-action="go-home">Home</button>
+        </div>
+        <div class="tab-nav-right">
+          <button class="btn btn-sm" data-action="open-settings">⚙ Settings</button>
+        </div>
+      </nav>
+
+      <header class="cast-page-header">
+        ${bestPhoto
+          ? `<img class="cast-page-avatar" src="${esc(bestPhoto)}" alt="${esc(person.name)}" />`
+          : `<div class="cast-page-avatar-fallback">${esc(initialsOf(person.name))}</div>`
+        }
+        <div>
+          <h1 class="tab-heading" style="margin:0 0 4px;">${esc(person.name)}</h1>
+          <div style="font-size:13px;color:var(--text-muted);">
+            ${matches.length} ${matches.length === 1 ? 'title' : 'titles'} in your library
+            (${finishedMatches.length} in <strong>finished</strong> · ${finishMatches.length} in <strong>finish</strong>)
+          </div>
+        </div>
+      </header>
+
+      ${matches.length === 0 ? `
+        <div class="empty-state">No saved titles found for <strong>${esc(person.name)}</strong>.</div>
+      ` : `
+        ${finishedMatches.length > 0 ? `
+          <div class="cast-group-section">
+            <h2 class="cast-group-heading">
+              <span>finished</span>
+              <span class="count-badge">${finishedMatches.length}</span>
+            </h2>
+            ${renderCastCards(finishedMatches, true)}
+          </div>
+        ` : ''}
+
+        ${finishMatches.length > 0 ? `
+          <div class="cast-group-section">
+            <h2 class="cast-group-heading">
+              <span>finish (Watchlist)</span>
+              <span class="count-badge">${finishMatches.length}</span>
+            </h2>
+            ${renderCastCards(finishMatches, false)}
+          </div>
+        ` : ''}
+      `}
+    </section>
+  `;
 }
 
 function renderLanding() {
@@ -669,8 +864,9 @@ function renderCastListHtml(castList, scope = 'detail', showControls = false) {
       `;
     }
 
+    const clickable = scope === 'detail' && !showControls;
     return `
-      <div class="cast-item">
+      <div class="cast-item ${clickable ? 'is-clickable' : ''}" ${clickable ? `data-action="open-cast-page" data-cast-name="${esc(name)}" data-cast-photo="${esc(photo)}" title="View all your saved titles with ${esc(name)}"` : ''}>
         ${photo
           ? `<img class="cast-avatar" src="${esc(photo)}" alt="${esc(name)}" loading="lazy" />`
           : `<span class="cast-avatar-fallback">${esc(initialsOf(name))}</span>`
@@ -975,6 +1171,12 @@ function renderDetailModalHtml() {
             </div>
 
             <div>
+              ${renderRuntimePillsHtml(item) ? `
+                <div class="meta-pill-row" style="margin-bottom:12px;">
+                  ${renderRuntimePillsHtml(item)}
+                </div>
+              ` : ''}
+
               <div class="section-label-row" style="margin-top:0;">
                 <div class="detail-section-label">Description</div>
                 ${editOn ? `
@@ -1048,7 +1250,10 @@ function renderDetailModalHtml() {
           <button class="btn btn-sm ${editOn ? 'btn-primary' : ''}" data-action="toggle-detail-edit">
             ${editOn ? 'Done Editing' : 'Edit Details'}
           </button>
-          ${!isChildEntry ? `<button class="btn btn-sm" data-action="edit-item" data-item-id="${esc(item.id)}">Crop / Poster</button>` : ''}
+          ${!isChildEntry
+            ? `<button class="btn btn-sm" data-action="edit-item" data-item-id="${esc(item.id)}">Crop / Poster</button>`
+            : `<button class="btn btn-sm" data-action="edit-franchise-entry-poster" data-item-id="${esc(parent.id)}" data-entry-id="${esc(item.id)}">Crop / Poster</button>`
+          }
         </div>
       </div>
     </div>
@@ -1092,6 +1297,10 @@ async function openAddEditorFromResult(rawResult, forcedTabId = null) {
     rating: '',
     franchiseOrderMode: 'unordered',
     originalLanguage: rawResult.originalLanguage || '',
+    runtime: rawResult.runtime || null,
+    episodeRuntime: rawResult.episodeRuntime || null,
+    seasons: rawResult.seasons || null,
+    episodes: rawResult.episodes || null,
     cast: [...(rawResult.cast || [])],
     ottPlatforms: [...(rawResult.ottPlatforms || [])],
     author: rawResult.author || '',
@@ -1139,6 +1348,10 @@ async function openAddEditorFromResult(rawResult, forcedTabId = null) {
           ui.editorDraft.customGenres = merged;
         }
         if (enriched.originalLanguage) ui.editorDraft.originalLanguage = enriched.originalLanguage;
+        if (enriched.runtime) ui.editorDraft.runtime = enriched.runtime;
+        if (enriched.episodeRuntime) ui.editorDraft.episodeRuntime = enriched.episodeRuntime;
+        if (enriched.seasons) ui.editorDraft.seasons = enriched.seasons;
+        if (enriched.episodes) ui.editorDraft.episodes = enriched.episodes;
         if (enriched.cast?.length) ui.editorDraft.cast = enriched.cast;
         if (enriched.ottPlatforms?.length) ui.editorDraft.ottPlatforms = enriched.ottPlatforms;
         if (enriched.tmdbId) {
@@ -1158,15 +1371,22 @@ async function openAddEditorFromResult(rawResult, forcedTabId = null) {
   }
 }
 
-function openEditModalForExisting(itemId) {
+function openEditModalForExisting(itemId, entryId = null) {
   const item = store.getItem(itemId);
   if (!item) return;
   ui.editorEditingId = item.id;
+  ui.editorEditingEntryId = entryId;
   ui.editorEnriching = false;
+  const targetRecord = entryId
+    ? (item.franchiseEntries || []).find(e => e.id === entryId)
+    : item;
+  if (!targetRecord) return;
   ui.editorDraft = {
-    ...JSON.parse(JSON.stringify(item)),
-    aspectRatio: item.aspectRatio || defaultAspectRatioForItem(item),
-    posterCandidates: item.posterUrl ? [item.posterUrl] : []
+    ...JSON.parse(JSON.stringify(targetRecord)),
+    tabId: item.tabId,
+    listMode: item.listMode || 'finish',
+    aspectRatio: targetRecord.aspectRatio || defaultAspectRatioForItem(targetRecord),
+    posterCandidates: targetRecord.posterUrl ? [targetRecord.posterUrl] : []
   };
   ui.modal = 'editor';
   renderModal();
@@ -1331,6 +1551,7 @@ function renderEditorModalHtml() {
                 <div class="meta-pill-row" style="margin-bottom:8px;">
                   ${d.franchiseEntries?.length ? `<span class="meta-pill">${d.franchiseEntries.length} Movies / Shows in Franchise</span>` : ''}
                   <span class="meta-pill">Language: ${esc(d.originalLanguage || (d.mediaType === 'franchise' ? 'Franchise' : 'Detecting...'))}</span>
+                  ${renderRuntimePillsHtml(d)}
                   ${(d.genres || []).map(g => `<span class="meta-pill">${esc(g)}</span>`).join('')}
                 </div>
                 <div class="section-label-row" style="margin-top:6px;">
@@ -1491,7 +1712,16 @@ function saveEditorModal() {
   if ((d.listMode || ui.listMode) === 'finished' && Array.isArray(d.customGenres)) {
     d.genres = [];
   }
-  if (ui.editorEditingId) {
+  if (ui.editorEditingId && ui.editorEditingEntryId) {
+    const parent = store.getItem(ui.editorEditingId);
+    if (parent) {
+      const nextEntries = (parent.franchiseEntries || []).map(e =>
+        e.id === ui.editorEditingEntryId ? { ...e, ...d, id: e.id } : e
+      );
+      store.updateItem(parent.id, { franchiseEntries: nextEntries });
+      showToast(`Updated "${d.title}"`);
+    }
+  } else if (ui.editorEditingId) {
     store.updateItem(ui.editorEditingId, d);
     showToast(`Updated "${d.title}"`);
   } else {
@@ -1702,10 +1932,14 @@ function renderSettingsModalHtml() {
   } else if (sec === 'csv') {
     const sess = ui.csvSession;
     const pct = ui.csvProgress.total > 0 ? Math.round((ui.csvProgress.done / ui.csvProgress.total) * 100) : 0;
-    const includedCount = sess ? sess.rows.filter(r => r.include).length : 0;
+    const enabledFileIds = new Set((sess?.files || []).filter(f => f.enabled).map(f => f.fileId));
+    const includedRows = sess ? sess.rows.filter(r => r.include && enabledFileIds.has(r.fileId)) : [];
+    const includedCount = includedRows.length;
+    const dupCount = (sess?.files || []).filter(f => f.isDuplicate).length;
+
     bodyHtml = `
       <div class="settings-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
           <label class="label" style="margin:0;">Import Target List</label>
           <div class="order-mode-toggle">
             <button type="button" class="order-mode-btn ${ui.csvTargetMode === 'finished' ? 'active' : ''}" data-action="set-csv-target-mode" data-mode="finished">finished (Watched)</button>
@@ -1713,30 +1947,20 @@ function renderSettingsModalHtml() {
           </div>
         </div>
 
-        <label class="label">1. Master Notion CSV (Auto-Routes Movies, Shows, Documentaries, Anime &amp; Franchise)</label>
-        <div style="margin-bottom:12px;">
-          <label class="btn btn-primary btn-sm" style="margin:0;">
-            Upload Master CSV (Auto-Route)
-            <input type="file" accept=".csv,text/csv" class="hidden" data-csv-target="master" />
-          </label>
-        </div>
+        <label id="csv-dropzone" class="csv-dropzone" for="csv-multi-file-input">
+          <strong style="font-size:14px;">Drop one or multiple Notion CSV files here</strong>
+          <span style="font-size:12px;color:var(--text-muted);">or click to select multiple CSVs — auto-routes Movies, Shows, Docs, Anime &amp; Franchises (keeps all rows, ignores Watch checkbox, auto-skips duplicate Notion exports)</span>
+          <input id="csv-multi-file-input" type="file" accept=".csv,text/csv" multiple class="hidden" data-csv-target="auto" />
+        </label>
 
-        <label class="label">2. Or Import Directly Into a Specific Tab</label>
-        <div class="csv-import-grid">
-          <label class="btn btn-sm" style="margin:0;">Import Movies CSV<input type="file" accept=".csv,text/csv" class="hidden" data-csv-target="movies" /></label>
-          <label class="btn btn-sm" style="margin:0;">Import Shows CSV<input type="file" accept=".csv,text/csv" class="hidden" data-csv-target="shows" /></label>
-          <label class="btn btn-sm" style="margin:0;">Import Docs CSV<input type="file" accept=".csv,text/csv" class="hidden" data-csv-target="documentaries" /></label>
-          <label class="btn btn-sm" style="margin:0;">Import Anime CSV<input type="file" accept=".csv,text/csv" class="hidden" data-csv-target="anime" /></label>
-        </div>
-
-        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
-          <label class="label">3. Import Franchise CSV (Skips Watch = No rows &amp; preserves Watch Order)</label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <input id="csv-franchise-name" class="input" style="flex:1;min-width:180px;padding:7px 10px;font-size:13px;" placeholder="Franchise Name (e.g. Batman, MCU, Harry Potter)..." value="${esc(ui.csvFranchiseName)}" />
-            <label class="btn btn-sm" style="margin:0;">
-              Import Franchise CSV
-              <input type="file" accept=".csv,text/csv" class="hidden" data-csv-target="franchise" />
-            </label>
+        <div style="margin-top:12px;">
+          <label class="label">Or Override &amp; Import Directly Into a Specific Tab</label>
+          <div class="csv-import-grid">
+            <label class="btn btn-sm" style="margin:0;">Movies CSV<input type="file" accept=".csv,text/csv" multiple class="hidden" data-csv-target="movies" /></label>
+            <label class="btn btn-sm" style="margin:0;">Shows CSV<input type="file" accept=".csv,text/csv" multiple class="hidden" data-csv-target="shows" /></label>
+            <label class="btn btn-sm" style="margin:0;">Docs CSV<input type="file" accept=".csv,text/csv" multiple class="hidden" data-csv-target="documentaries" /></label>
+            <label class="btn btn-sm" style="margin:0;">Anime CSV<input type="file" accept=".csv,text/csv" multiple class="hidden" data-csv-target="anime" /></label>
+            <label class="btn btn-sm" style="margin:0;">Franchise CSV<input type="file" accept=".csv,text/csv" multiple class="hidden" data-csv-target="franchise" /></label>
           </div>
         </div>
       </div>
@@ -1745,17 +1969,42 @@ function renderSettingsModalHtml() {
         <div class="settings-card">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
             <div>
-              <strong style="font-size:13.5px;">Parsed ${sess.rows.length} rows</strong>
-              ${sess.importTarget === 'franchise' ? ` <span class="source-tag">Franchise: ${esc(sess.franchiseName || 'Untitled')}</span>` : ''}
-              ${sess.skippedCount > 0 ? ` <span class="source-tag">Skipped ${sess.skippedCount} Watch=No</span>` : ''}
+              <strong style="font-size:13.5px;">Analyzed ${sess.files.length} ${sess.files.length === 1 ? 'file' : 'files'} · ${includedCount} items ready</strong>
+              ${dupCount > 0 ? ` <span class="source-tag">${dupCount} duplicate skipped</span>` : ''}
               ${sess.newGenres.length > 0 ? ` <span class="source-tag">+${sess.newGenres.length} new genres</span>` : ''}
             </div>
-            <button class="btn btn-sm" data-action="clear-csv-session">Clear</button>
+            <button class="btn btn-sm" data-action="clear-csv-session">Clear All</button>
           </div>
 
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+          <div class="csv-file-list">
+            ${sess.files.map(f => `
+              <div class="csv-file-card ${f.isDuplicate ? 'is-duplicate' : ''}">
+                <input type="checkbox" ${f.enabled ? 'checked' : ''} data-action="toggle-csv-file" data-file-id="${esc(f.fileId)}" />
+                <div style="flex:1;min-width:140px;">
+                  <div style="font-weight:600;word-break:break-word;">${esc(f.fileName)}</div>
+                  <div style="font-size:11.5px;color:var(--text-muted);">
+                    ${f.rows.length} rows
+                    ${f.isDuplicate ? ` · <span style="color:#fbbf24;">Duplicate of ${esc(f.duplicateOf)}</span>` : ''}
+                  </div>
+                </div>
+                <select class="select" style="width:auto;padding:4px 8px;font-size:12px;" data-csv-file-target="${esc(f.fileId)}">
+                  <option value="master" ${f.importTarget === 'master' ? 'selected' : ''}>Auto-Route (Master)</option>
+                  <option value="franchise" ${f.importTarget === 'franchise' ? 'selected' : ''}>Franchise (Ordered)</option>
+                  <option value="movies" ${f.importTarget === 'movies' ? 'selected' : ''}>Movies</option>
+                  <option value="shows" ${f.importTarget === 'shows' ? 'selected' : ''}>Shows</option>
+                  <option value="documentaries" ${f.importTarget === 'documentaries' ? 'selected' : ''}>Documentaries</option>
+                  <option value="anime" ${f.importTarget === 'anime' ? 'selected' : ''}>Anime</option>
+                </select>
+                ${f.importTarget === 'franchise' ? `
+                  <input class="input" style="width:155px;padding:4px 8px;font-size:12px;" placeholder="Franchise Name..." value="${esc(f.franchiseName)}" data-csv-file-franchise="${esc(f.fileId)}" />
+                ` : ''}
+              </div>
+            `).join('')}
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
             ${!ui.csvMatching ? `
-              <button class="btn btn-primary btn-sm" data-action="run-csv-batch-match">Fetch Posters &amp; Metadata (${includedCount})</button>
+              <button class="btn btn-primary btn-sm" data-action="run-csv-batch-match" ${includedCount === 0 ? 'disabled' : ''}>Fetch Posters &amp; Metadata (${includedCount})</button>
               <button class="btn btn-sm" data-action="commit-csv-import" ${includedCount === 0 ? 'disabled' : ''}>Commit Import (${includedCount})</button>
             ` : `
               <button class="btn btn-danger btn-sm" data-action="cancel-csv-batch-match">Stop Fetching (${ui.csvProgress.done}/${ui.csvProgress.total})</button>
@@ -1768,18 +2017,23 @@ function renderSettingsModalHtml() {
 
           <div class="csv-review-table-wrap">
             ${sess.rows.map((r, idx) => {
+              if (!enabledFileIds.has(r.fileId)) return '';
+              const parentFile = sess.files.find(f => f.fileId === r.fileId);
               const poster = r.matchedData?.posterUrl || '';
+              const routeBadge = parentFile?.importTarget === 'franchise'
+                ? `${parentFile.franchiseName || 'Franchise'} · ${r.entryType}`
+                : r.targetTabId;
               return `
                 <div class="csv-review-row">
                   <input type="checkbox" ${r.include ? 'checked' : ''} data-action="toggle-csv-row" data-idx="${idx}" />
                   ${poster
                     ? `<img src="${esc(poster)}" alt="" style="width:32px;height:46px;object-fit:cover;border-radius:4px;border:1px solid var(--border);" />`
-                    : `<div style="width:32px;height:46px;border-radius:4px;background:var(--surface-2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--text-dim);">${idx + 1}</div>`
+                    : `<div style="width:32px;height:46px;border-radius:4px;background:var(--surface-2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--text-dim);">${r.orderIndex}</div>`
                   }
                   <div style="min-width:0;">
                     <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.title)}</div>
                     <div style="font-size:11.5px;color:var(--text-muted);display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
-                      <span class="source-tag">${esc(sess.importTarget === 'franchise' ? r.entryType : r.targetTabId)}</span>
+                      <span class="source-tag">${esc(routeBadge)}</span>
                       ${r.rawLvl ? `<span class="source-tag">${esc(r.rawLvl)}</span>` : ''}
                       ${r.originalLanguage ? `<span>${esc(r.originalLanguage)}</span>` : ''}
                       ${r.customGenres.length ? `<span>· ${esc(r.customGenres.slice(0, 3).join(', '))}${r.customGenres.length > 3 ? '…' : ''}</span>` : ''}
@@ -1790,7 +2044,10 @@ function renderSettingsModalHtml() {
                       </select>
                     ` : ''}
                   </div>
-                  <span class="csv-conf-badge csv-conf-${esc(r.matchStatus)}">${esc(r.matchStatus)}</span>
+                  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+                    <span class="csv-conf-badge csv-conf-${esc(r.matchStatus)}">${esc(r.matchStatus)}</span>
+                    <button type="button" class="meta-mini-btn" data-action="edit-csv-row-poster" data-idx="${idx}" title="Paste or edit poster URL">Poster</button>
+                  </div>
                 </div>
               `;
             }).join('')}
@@ -1935,43 +2192,101 @@ function bindSettingsLiveEvents() {
   document.getElementById('import-json-replace')?.addEventListener('change', handleImport('replace'));
   document.getElementById('import-json-merge')?.addEventListener('change', handleImport('merge'));
 
-  document.getElementById('csv-franchise-name')?.addEventListener('input', (e) => {
-    ui.csvFranchiseName = e.target.value;
-    if (ui.csvSession && ui.csvSession.importTarget === 'franchise') {
-      ui.csvSession.franchiseName = e.target.value.trim();
+  const ingestCsvFiles = async (fileList, forcedTarget = 'auto') => {
+    const csvFiles = Array.from(fileList || []).filter(f => /\.csv$/i.test(f.name) || f.type.includes('csv') || f.type === 'text/plain');
+    if (!csvFiles.length) {
+      showToast('Please select or drop .csv files');
+      return;
     }
-  });
+    const readText = (f) => new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve({ name: f.name, text: String(reader.result || '') });
+      reader.onerror = () => resolve({ name: f.name, text: '' });
+      reader.readAsText(f);
+    });
+    const loaded = await Promise.all(csvFiles.map(readText));
+    const { settings } = store.getState();
+    const analyzed = analyzeMultipleNotionCsvFiles(loaded, {
+      forcedTarget,
+      listMode: ui.csvTargetMode,
+      ratingSystem: settings.ratingSystem,
+      existingGenres: settings.customGenres
+    });
+    if (!analyzed.files.length) {
+      showToast(analyzed.errors[0] || 'Could not parse CSV files');
+      return;
+    }
+    // If a session already exists, merge newly added files into it; otherwise start fresh
+    if (ui.csvSession && ui.csvSession.files?.length) {
+      const existingSigs = new Set(ui.csvSession.files.map(f => f.signature).filter(Boolean));
+      for (const nf of analyzed.files) {
+        if (nf.signature && existingSigs.has(nf.signature)) {
+          nf.isDuplicate = true;
+          nf.duplicateOf = ui.csvSession.files.find(ef => ef.signature === nf.signature)?.fileName || 'existing file';
+          nf.enabled = false;
+          nf.rows.forEach(r => { r.include = false; });
+        } else if (nf.signature) {
+          existingSigs.add(nf.signature);
+        }
+        ui.csvSession.files.push(nf);
+        ui.csvSession.rows.push(...nf.rows);
+      }
+      const gSet = new Set(ui.csvSession.newGenres.map(g => g.toLowerCase()));
+      for (const g of analyzed.newGenres) {
+        if (!gSet.has(g.toLowerCase())) {
+          ui.csvSession.newGenres.push(g);
+          gSet.add(g.toLowerCase());
+        }
+      }
+    } else {
+      ui.csvSession = analyzed;
+    }
+    ui.csvProgress = { done: 0, total: 0 };
+    renderModal();
+    const activeRows = ui.csvSession.files.filter(f => f.enabled).reduce((s, f) => s + f.rows.length, 0);
+    const dups = ui.csvSession.files.filter(f => f.isDuplicate).length;
+    showToast(`Analyzed ${ui.csvSession.files.length} file(s) · Auto-fetching posters & details for ${activeRows} rows...${dups ? ` (${dups} duplicate skipped)` : ''}`);
+    runCsvBatchMatch();
+  };
 
   document.querySelectorAll('input[data-csv-target]').forEach(inp => {
     inp.addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const target = e.target.dataset.csvTarget;
-      const { settings } = store.getState();
-      let fName = (document.getElementById('csv-franchise-name')?.value || ui.csvFranchiseName || '').trim();
-      if (target === 'franchise' && !fName) {
-        fName = file.name.replace(/\.csv$/i, '').replace(/[_-]+/g, ' ').trim();
-        ui.csvFranchiseName = fName;
+      if (e.target.files?.length) {
+        ingestCsvFiles(e.target.files, e.target.dataset.csvTarget || 'auto');
+        e.target.value = '';
       }
-      const reader = new FileReader();
-      reader.onload = () => {
-        const parsed = parseNotionCsv(String(reader.result || ''), {
-          importTarget: target,
-          franchiseName: fName,
-          listMode: ui.csvTargetMode,
-          ratingSystem: settings.ratingSystem,
-          existingGenres: settings.customGenres
-        });
-        if (parsed.error) {
-          showToast(parsed.error);
-          return;
-        }
-        ui.csvSession = parsed;
-        ui.csvProgress = { done: 0, total: 0 };
-        renderModal();
-        showToast(`Parsed ${parsed.rows.length} rows${parsed.skippedCount ? ` (skipped ${parsed.skippedCount} Watch=No)` : ''}`);
-      };
-      reader.readAsText(file);
+    });
+  });
+
+  const dropzone = document.getElementById('csv-dropzone');
+  if (dropzone) {
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('is-dragover');
+    });
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.classList.remove('is-dragover');
+    });
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('is-dragover');
+      if (e.dataTransfer?.files?.length) {
+        ingestCsvFiles(e.dataTransfer.files, 'auto');
+      }
+    });
+  }
+
+  document.querySelectorAll('select[data-csv-file-target]').forEach(sel => {
+    sel.addEventListener('change', (e) => {
+      retargetCsvFileInSession(ui.csvSession, e.target.dataset.csvFileTarget, e.target.value);
+      renderModal();
+    });
+  });
+
+  document.querySelectorAll('input[data-csv-file-franchise]').forEach(inp => {
+    inp.addEventListener('input', (e) => {
+      const f = ui.csvSession?.files?.find(x => x.fileId === e.target.dataset.csvFileFranchise);
+      if (f) f.franchiseName = e.target.value;
     });
   });
 
@@ -2103,6 +2418,53 @@ function bindGenrePickerFilter(scope) {
   });
 }
 
+async function runCsvBatchMatch() {
+  if (!ui.csvSession || ui.csvMatching) return;
+  const { settings } = store.getState();
+  const enabledIds = new Set((ui.csvSession.files || []).filter(f => f.enabled).map(f => f.fileId));
+  const rows = ui.csvSession.rows;
+  const targetIndices = rows.map((r, i) => (r.include && enabledIds.has(r.fileId) && r.matchStatus === 'pending' ? i : -1)).filter(i => i >= 0);
+  const finalIndices = targetIndices.length
+    ? targetIndices
+    : rows.map((r, i) => (r.include && enabledIds.has(r.fileId) ? i : -1)).filter(i => i >= 0);
+  if (!finalIndices.length) return;
+
+  ui.csvMatching = true;
+  ui.csvAbort = new AbortController();
+  ui.csvProgress = { done: 0, total: finalIndices.length };
+  if (ui.modal === 'settings' && ui.settingsSection === 'csv') renderModal();
+
+  const CONCURRENCY = 3;
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < finalIndices.length) {
+      if (ui.csvAbort.signal.aborted) break;
+      const idx = finalIndices[cursor++];
+      const updated = await matchCsvRowWithApis(rows[idx], {
+        apis: settings.apis,
+        region: settings.region,
+        signal: ui.csvAbort.signal
+      });
+      if (ui.csvSession && ui.csvSession.rows[idx]) {
+        ui.csvSession.rows[idx] = updated;
+      }
+      ui.csvProgress.done++;
+      if (ui.modal === 'settings' && ui.settingsSection === 'csv') {
+        renderModal();
+      }
+    }
+  };
+  try {
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, finalIndices.length) }, worker));
+  } catch {
+    // Ignore abort errors
+  } finally {
+    ui.csvMatching = false;
+    if (ui.modal === 'settings' && ui.settingsSection === 'csv') renderModal();
+    showToast('Poster & metadata matching complete');
+  }
+}
+
 function closeModal() {
   if (ui.cropCleanup) {
     ui.cropCleanup();
@@ -2111,6 +2473,7 @@ function closeModal() {
   ui.modal = null;
   ui.editorDraft = null;
   ui.editorEditingId = null;
+  ui.editorEditingEntryId = null;
   ui.detailItemId = null;
   ui.detailEntryId = null;
   ui.detailEditMode = false;
@@ -2302,6 +2665,15 @@ document.addEventListener('click', async (e) => {
       ui.csvProgress = { done: 0, total: 0 };
       renderModal();
       break;
+    case 'toggle-csv-file': {
+      const f = ui.csvSession?.files?.find(x => x.fileId === target.dataset.fileId);
+      if (f) {
+        f.enabled = Boolean(target.checked);
+        f.rows.forEach(r => { r.include = f.enabled; });
+        renderModal();
+      }
+      break;
+    }
     case 'toggle-csv-row': {
       const idx = Number(target.dataset.idx);
       const row = ui.csvSession?.rows?.[idx];
@@ -2317,47 +2689,49 @@ document.addEventListener('click', async (e) => {
       renderModal();
       showToast('Stopped batch fetching');
       break;
-    case 'run-csv-batch-match': {
-      if (!ui.csvSession || ui.csvMatching) break;
-      const { settings } = store.getState();
-      const rows = ui.csvSession.rows;
-      const targetIndices = rows.map((r, i) => (r.include ? i : -1)).filter(i => i >= 0);
-      ui.csvMatching = true;
-      ui.csvAbort = new AbortController();
-      ui.csvProgress = { done: 0, total: targetIndices.length };
-      renderModal();
-
-      const CONCURRENCY = 3;
-      let cursor = 0;
-      const worker = async () => {
-        while (cursor < targetIndices.length) {
-          if (ui.csvAbort.signal.aborted) break;
-          const idx = targetIndices[cursor++];
-          const updated = await matchCsvRowWithApis(rows[idx], {
-            apis: settings.apis,
-            region: settings.region,
-            signal: ui.csvAbort.signal
-          });
-          if (ui.csvSession && ui.csvSession.rows[idx]) {
-            ui.csvSession.rows[idx] = updated;
-          }
-          ui.csvProgress.done++;
-          if (ui.modal === 'settings' && ui.settingsSection === 'csv') {
-            renderModal();
-          }
+    case 'run-csv-batch-match':
+      runCsvBatchMatch();
+      break;
+    case 'edit-csv-row-poster': {
+      const idx = Number(target.dataset.idx);
+      const row = ui.csvSession?.rows?.[idx];
+      if (!row) break;
+      openConfirmModal({
+        title: `Poster URL for "${row.title}"`,
+        message: 'Paste an image URL (auto-upgrades CDN thumbnails to HD):',
+        confirmLabel: 'Save Poster',
+        inputPlaceholder: 'https://...',
+        inputDefault: row.matchedData?.posterUrl || '',
+        onConfirm: (val) => {
+          const clean = upgradePosterUrlToHD((val || '').trim());
+          if (!row.matchedData) row.matchedData = { title: row.title };
+          row.matchedData.posterUrl = clean;
+          row.matchStatus = clean ? 'high' : 'manual';
+          openSettingsModal('csv');
+          showToast('Poster updated');
         }
-      };
-      try {
-        await Promise.all(Array.from({ length: Math.min(CONCURRENCY, targetIndices.length) }, worker));
-      } catch {
-        // Ignore abort errors
-      } finally {
-        ui.csvMatching = false;
-        if (ui.modal === 'settings' && ui.settingsSection === 'csv') renderModal();
-        showToast('Poster & metadata matching complete');
+      });
+      break;
+    }
+    case 'open-cast-page':
+      navigateToCastPage(target.dataset.castName, target.dataset.castPhoto);
+      break;
+    case 'back-from-cast':
+      navigateBackFromCast();
+      break;
+    case 'open-cast-match': {
+      const itemId = target.dataset.itemId;
+      const entryId = target.dataset.entryId || null;
+      openDetailModal(itemId);
+      if (entryId) {
+        ui.detailEntryId = entryId;
+        renderModal();
       }
       break;
     }
+    case 'edit-franchise-entry-poster':
+      openEditModalForExisting(target.dataset.itemId, target.dataset.entryId);
+      break;
     case 'commit-csv-import': {
       if (!ui.csvSession) break;
       if (ui.csvSession.newGenres?.length) {
@@ -2369,9 +2743,8 @@ document.addEventListener('click', async (e) => {
         break;
       }
       store.addItemsBatch(itemsToInsert);
-      const count = ui.csvSession.importTarget === 'franchise'
-        ? `${itemsToInsert[0].franchiseEntries.length} titles into Franchise "${itemsToInsert[0].title}"`
-        : `${itemsToInsert.length} items`;
+      const franchiseCards = itemsToInsert.filter(it => it.mediaType === 'franchise' && it.franchiseEntries?.length);
+      const count = `${itemsToInsert.length} card(s)${franchiseCards.length ? ` (including ${franchiseCards.length} franchise collection${franchiseCards.length > 1 ? 's' : ''})` : ''}`;
       ui.listMode = ui.csvSession.listMode || 'finished';
       ui.csvSession = null;
       ui.csvProgress = { done: 0, total: 0 };
@@ -2526,6 +2899,10 @@ document.addEventListener('click', async (e) => {
           description: enriched.description || entry.description,
           genres: enriched.genres?.length ? enriched.genres : entry.genres,
           originalLanguage: enriched.originalLanguage || entry.originalLanguage,
+          runtime: enriched.runtime || entry.runtime || null,
+          episodeRuntime: enriched.episodeRuntime || entry.episodeRuntime || null,
+          seasons: enriched.seasons || entry.seasons || null,
+          episodes: enriched.episodes || entry.episodes || null,
           cast: enriched.cast?.length ? enriched.cast : entry.cast,
           ottPlatforms: enriched.ottPlatforms?.length ? enriched.ottPlatforms : entry.ottPlatforms,
           tmdbId: enriched.tmdbId || entry.tmdbId,
@@ -2610,6 +2987,10 @@ document.addEventListener('click', async (e) => {
         description: enriched.description || rec.description,
         genres: enriched.genres?.length ? enriched.genres : rec.genres,
         originalLanguage: enriched.originalLanguage || rec.originalLanguage,
+        runtime: enriched.runtime || rec.runtime || null,
+        episodeRuntime: enriched.episodeRuntime || rec.episodeRuntime || null,
+        seasons: enriched.seasons || rec.seasons || null,
+        episodes: enriched.episodes || rec.episodes || null,
         cast: enriched.cast?.length ? enriched.cast : rec.cast,
         ottPlatforms: enriched.ottPlatforms?.length ? enriched.ottPlatforms : rec.ottPlatforms,
         tmdbId: enriched.tmdbId || rec.tmdbId,
@@ -2636,6 +3017,10 @@ document.addEventListener('click', async (e) => {
         if (enriched.description) ui.editorDraft.description = enriched.description;
         if (enriched.genres?.length) ui.editorDraft.genres = enriched.genres;
         if (enriched.originalLanguage) ui.editorDraft.originalLanguage = enriched.originalLanguage;
+        if (enriched.runtime) ui.editorDraft.runtime = enriched.runtime;
+        if (enriched.episodeRuntime) ui.editorDraft.episodeRuntime = enriched.episodeRuntime;
+        if (enriched.seasons) ui.editorDraft.seasons = enriched.seasons;
+        if (enriched.episodes) ui.editorDraft.episodes = enriched.episodes;
         if (enriched.cast?.length) ui.editorDraft.cast = enriched.cast;
         if (enriched.ottPlatforms?.length) ui.editorDraft.ottPlatforms = enriched.ottPlatforms;
         if (enriched.tmdbId) {
@@ -2940,6 +3325,10 @@ document.addEventListener('keydown', (e) => {
     }
     if (ui.quickMatchedTabId) {
       clearQuickJump();
+      return;
+    }
+    if (ui.route === 'cast') {
+      navigateBackFromCast();
       return;
     }
     if (ui.route === 'tab') {
