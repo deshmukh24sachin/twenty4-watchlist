@@ -1306,3 +1306,378 @@ img {
   background: var(--surface-2);
   border: 1px solid var(--border);
 }
+
+
+/* ==========================================================================
+   Minimal finish / finished Mode Switch (Below Search Bar)
+   ========================================================================== */
+.mode-switch-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 18px 0 6px;
+  user-select: none;
+}
+
+.mode-switch-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  outline: none;
+}
+
+.mode-switch-btn:focus-visible .mode-switch-track {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.mode-switch-track {
+  position: relative;
+  width: 44px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  transition: background 220ms var(--ease-standard), border-color 220ms var(--ease-standard), box-shadow 220ms var(--ease-standard);
+}
+
+.mode-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #8a8a99;
+  transition: transform 220ms var(--ease-standard), background 220ms var(--ease-standard), box-shadow 220ms var(--ease-standard);
+}
+
+.mode-switch-btn[aria-checked="true"] .mode-switch-track {
+  background: rgba(225, 29, 72, 0.22);
+  border-color: var(--accent);
+  box-shadow: 0 0 14px rgba(225, 29, 72, 0.28);
+}
+
+.mode-switch-btn[aria-checked="true"] .mode-switch-knob {
+  transform: translateX(22px);
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(225, 29, 72, 0.65);
+}
+
+.mode-switch-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.mode-switch-root {
+  color: var(--text);
+}
+
+.mode-switch-ed {
+  color: var(--text-dim);
+  opacity: 0.35;
+  transition: color 220ms var(--ease-standard), opacity 220ms var(--ease-standard);
+}
+
+.mode-switch-btn[aria-checked="true"] .mode-switch-ed {
+  color: var(--text);
+  opacity: 1;
+}
+
+/* Subtle mode pill in Tab View navbar */
+.nav-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
+}
+
+.nav-mode-pill.is-finished {
+  border-color: rgba(225, 29, 72, 0.55);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.nav-mode-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+
+.nav-mode-pill.is-finished .nav-mode-dot {
+  background: var(--accent);
+}
+
+/* ==========================================================================
+   Rating Badges & Finished Filter Bar
+   ========================================================================== */
+.poster-rating-badge {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: rgba(11, 11, 14, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(4px);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.rating-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.rating-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.rating-pill.active {
+  color: #fff;
+  background: var(--tier-color, var(--accent));
+  border-color: var(--tier-color, var(--accent));
+}
+
+.finished-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+/* ==========================================================================
+   Custom Genre Card Picker (finished mode & Settings -> Genres)
+   ========================================================================== */
+.genre-picker-box {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.genre-cards-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 185px;
+  overflow-y: auto;
+  padding: 2px 0;
+}
+
+.genre-card-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 130ms ease;
+}
+
+.genre-card-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.genre-card-chip.selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.genre-card-chip .genre-del-x {
+  color: var(--text-dim);
+  font-size: 11px;
+  margin-left: 2px;
+}
+
+.genre-card-chip .genre-del-x:hover {
+  color: var(--danger);
+}
+
+/* ==========================================================================
+   Franchise Ordered / Unordered Toggle & Order Badges (finish + finished)
+   ========================================================================== */
+.franchise-section-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  margin-bottom: 10px;
+}
+
+.order-mode-toggle {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.order-mode-btn {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: all 140ms ease;
+}
+
+.order-mode-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.franchise-order-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  z-index: 2;
+}
+
+.franchise-entry-reorder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.franchise-entry-reorder button {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.franchise-entry-reorder button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.franchise-entry-reorder button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   CSV Importer UI (Settings -> Import CSV)
+   ========================================================================== */
+.csv-import-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.csv-progress-bar {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  margin: 8px 0;
+}
+
+.csv-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 180ms ease;
+}
+
+.csv-review-table-wrap {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  margin-top: 10px;
+}
+
+.csv-review-row {
+  display: grid;
+  grid-template-columns: 24px 34px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.csv-review-row:last-child {
+  border-bottom: none;
+}
+
+.csv-conf-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.csv-conf-exact  { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
+.csv-conf-high   { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
+.csv-conf-check  { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+.csv-conf-manual { background: rgba(239, 68, 68, 0.16); color: #f87171; }
+.csv-conf-pending{ background: var(--surface-2); color: var(--text-dim); }
