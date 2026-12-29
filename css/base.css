@@ -1248,7 +1248,7 @@ img {
 
 .franchise-entry-badge {
   position: absolute;
-  top: 6px;
+  bottom: 6px;
   left: 6px;
   font-size: 10px;
   font-family: var(--font-mono);
