@@ -1,5 +1,5 @@
 // ==========================================================================
-// twenty4 — Core Configuration, Default Tabs, OTT Icons & Language Maps
+// twenty4 — Core Configuration, Default Tabs, Genres, Ratings & Language Maps
 // ==========================================================================
 
 export const STORAGE_KEY = 'cineglow_watchlist_v1';
@@ -41,6 +41,13 @@ export const DEFAULT_TABS = [
     subTabs: []
   },
   {
+    id: 'anime',
+    name: 'Anime',
+    type: 'media',
+    hasSubTabs: false,
+    subTabs: []
+  },
+  {
     id: 'books',
     name: 'Books',
     type: 'book',
@@ -67,6 +74,75 @@ export const DEFAULT_TABS = [
   }
 ];
 
+// Pre-seeded from user's Notion database Category tags (editable in Settings -> Genres)
+export const DEFAULT_CUSTOM_GENRES = [
+  'Action',
+  'Adult',
+  'Adventure',
+  'Based On Book',
+  'Based on Comic',
+  'Beyond Right/Wrong',
+  'Biopic',
+  'Business',
+  'Calm',
+  'Controversial',
+  'Crazy',
+  'Crime/Investigation',
+  'Cult Classic',
+  'Disturbing',
+  'Drama',
+  'Family',
+  'Fantasy',
+  'Feel Good',
+  'Franchise',
+  'Friends',
+  'Gangster',
+  'Heartbreak',
+  'Horror',
+  'Humour',
+  'Lesson',
+  'Love Story',
+  'Melancholy',
+  'Motivation',
+  'Musical',
+  'Mystery',
+  'Mythological',
+  'ONE GO',
+  'Period Drama',
+  'Psychological',
+  'Raw',
+  'Rom-Com',
+  'Sci-Fi',
+  'Siblings',
+  'Sitcom',
+  'Situationship',
+  'Slow Burn',
+  'Sport',
+  'Standup',
+  'Supernatural',
+  'Teenage',
+  'Thriller',
+  'Time Travel',
+  'True Story',
+  'Vampire',
+  'Visual Masterpiece',
+  'War',
+  'Wholesome',
+  "Women Empower't",
+  'Workplace Drama',
+  'Zombie'
+];
+
+// Pluggable Rating System (strict rank order: LTL > Cinema > Go for it; customizable in Settings -> Ratings)
+export const DEFAULT_RATING_SYSTEM = {
+  name: 'Tier Rating',
+  tiers: [
+    { id: 'ltl',       label: 'LTL',       rank: 3, color: '#f59e0b' },
+    { id: 'cinema',    label: 'Cinema',    rank: 2, color: '#e11d48' },
+    { id: 'go_for_it', label: 'Go for it', rank: 1, color: '#38bdf8' }
+  ]
+};
+
 export const DEFAULT_SETTINGS = {
   uiVersion: 'v1',
   transitionPreset: 'fade-slide',
@@ -75,6 +151,11 @@ export const DEFAULT_SETTINGS = {
   defaultThemeGrade: false,
   cardSize: 'medium',
   region: 'IN',
+  customGenres: [...DEFAULT_CUSTOM_GENRES],
+  ratingSystem: {
+    name: DEFAULT_RATING_SYSTEM.name,
+    tiers: DEFAULT_RATING_SYSTEM.tiers.map(t => ({ ...t }))
+  },
   apis: {
     tmdbKey: '',
     omdbKey: '',
@@ -106,7 +187,7 @@ export const LANGUAGE_NAMES = {
   ru: 'Russian', pt: 'Portuguese', ta: 'Tamil', te: 'Telugu', ml: 'Malayalam',
   kn: 'Kannada', mr: 'Marathi', bn: 'Bengali', fa: 'Persian', ar: 'Arabic',
   sv: 'Swedish', da: 'Danish', no: 'Norwegian', pl: 'Polish', tr: 'Turkish',
-  th: 'Thai', id: 'Indonesian', nl: 'Dutch'
+  th: 'Thai', id: 'Indonesian', nl: 'Dutch', as: 'Assamese', pa: 'Punjabi'
 };
 
 export function formatLanguage(code) {
@@ -128,4 +209,29 @@ export function matchOttProviderId(providerName) {
 export function defaultAspectRatioForItem(item) {
   if (item && item.isYouTube) return '16/9';
   return '2/3';
+}
+
+export function getRatingTiers(ratingSystem) {
+  const tiers = ratingSystem && Array.isArray(ratingSystem.tiers) && ratingSystem.tiers.length
+    ? ratingSystem.tiers
+    : DEFAULT_RATING_SYSTEM.tiers;
+  return [...tiers].sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0));
+}
+
+export function getRatingTier(ratingId, ratingSystem) {
+  if (!ratingId) return null;
+  const tiers = getRatingTiers(ratingSystem);
+  const clean = String(ratingId).trim().toLowerCase();
+  return tiers.find(t => t.id.toLowerCase() === clean || t.label.toLowerCase() === clean) || null;
+}
+
+export function normalizeRatingId(rawValue, ratingSystem) {
+  const clean = String(rawValue || '').trim();
+  if (!clean) return '';
+  const found = getRatingTier(clean, ratingSystem);
+  if (found) return found.id;
+  // Normalize whitespace / casing variants (e.g. "Go For It" -> "go_for_it")
+  const slug = clean.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const bySlug = getRatingTiers(ratingSystem).find(t => t.id === slug);
+  return bySlug ? bySlug.id : '';
 }

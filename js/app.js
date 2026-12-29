@@ -2,11 +2,12 @@
 // twenty4 — Main Application Controller
 // ==========================================================================
 
-import { OTT_PLATFORMS, ASPECT_RATIOS, defaultAspectRatioForItem } from './config.js';
+import { OTT_PLATFORMS, ASPECT_RATIOS, defaultAspectRatioForItem, getRatingTiers, getRatingTier } from './config.js';
 import { store } from './store.js';
 import { TransitionManager } from './transitions.js';
 import { runParallelSearch, enrichItemDetails, detectDirectUrl } from './search.js';
 import { upgradePosterUrlToHD, buildGoogleImagesHdUrl, posterTransformStyle, bindCropDrag } from './poster.js';
+import { parseNotionCsv, matchCsvRowWithApis, buildStoreItemsFromCsvSession } from './csv_import.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -32,13 +33,109 @@ function showToast(msg) {
   setTimeout(() => el.remove(), 2600);
 }
 
+function getCombinedGenres(item) {
+  const out = [];
+  const seen = new Set();
+  for (const g of [...(item?.genres || []), ...(item?.customGenres || [])]) {
+    const clean = String(g || '').trim();
+    if (!clean) continue;
+    const k = clean.toLowerCase();
+    if (!seen.has(k)) {
+      seen.add(k);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+function renderRatingBadgeHtml(ratingId, ratingSystem, isCorner = false) {
+  const tier = getRatingTier(ratingId, ratingSystem);
+  if (!tier) return '';
+  if (isCorner) {
+    return `<span class="poster-rating-badge" style="color:${esc(tier.color || '#f4f4f6')};border-color:${esc(tier.color || '#3d3d4f')}66;">${esc(tier.label)}</span>`;
+  }
+  return `<span class="meta-pill" style="background:${esc(tier.color || '#e11d48')}22;border-color:${esc(tier.color || '#e11d48')};color:${esc(tier.color || '#f4f4f6')};font-weight:700;">${esc(tier.label)}</span>`;
+}
+
+function renderRatingSelectorHtml(currentRatingId, ratingSystem, scope) {
+  const tiers = getRatingTiers(ratingSystem);
+  return `
+    <div class="chip-group">
+      <button type="button" class="rating-pill ${!currentRatingId ? 'active' : ''}" style="--tier-color:#3d3d4f;" data-action="set-item-rating" data-scope="${scope}" data-rating="">Unrated</button>
+      ${tiers.map(t => `
+        <button
+          type="button"
+          class="rating-pill ${currentRatingId === t.id ? 'active' : ''}"
+          style="--tier-color:${esc(t.color || '#e11d48')};"
+          data-action="set-item-rating"
+          data-scope="${scope}"
+          data-rating="${esc(t.id)}"
+        >${esc(t.label)}</button>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderGenrePickerHtml(selectedList, autoGenres, allCustomGenres, scope) {
+  const selectedSet = new Set((selectedList || []).map(g => g.toLowerCase()));
+  const pool = [];
+  const seen = new Set();
+  for (const g of [...(autoGenres || []), ...(allCustomGenres || []), ...(selectedList || [])]) {
+    const clean = String(g || '').trim();
+    if (!clean) continue;
+    const k = clean.toLowerCase();
+    if (!seen.has(k)) {
+      seen.add(k);
+      pool.push(clean);
+    }
+  }
+  const q = (ui.genrePickerSearch || '').trim().toLowerCase();
+  const filtered = q ? pool.filter(g => g.toLowerCase().includes(q)) : pool;
+
+  return `
+    <div class="genre-picker-box">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <span style="font-size:12px;font-weight:600;color:var(--text-muted);">Select Genres (${selectedSet.size} selected)</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input id="genre-picker-filter-${scope}" class="input" style="padding:4px 8px;font-size:12px;width:150px;" placeholder="Filter or add genre..." value="${esc(ui.genrePickerSearch)}" data-genre-filter-scope="${scope}" />
+          <button type="button" class="btn btn-sm" style="padding:4px 9px;font-size:11.5px;" data-action="quick-add-genre" data-scope="${scope}">+ Add</button>
+        </div>
+      </div>
+      <div class="genre-cards-wrap">
+        ${filtered.map(g => {
+          const isSel = selectedSet.has(g.toLowerCase());
+          return `
+            <button
+              type="button"
+              class="genre-card-chip ${isSel ? 'selected' : ''}"
+              data-action="toggle-item-genre"
+              data-scope="${scope}"
+              data-genre="${esc(g)}"
+            >${isSel ? '✓ ' : ''}${esc(g)}</button>
+          `;
+        }).join('') || `<span style="font-size:12px;color:var(--text-dim);">No matching genre cards. Click "+ Add" to create it.</span>`}
+      </div>
+    </div>
+  `;
+}
+
 // ==========================================================================
 // Runtime UI State
 // ==========================================================================
 const ui = {
   route: 'landing',
+  listMode: 'finish', // 'finish' (watchlist) | 'finished' (watched list)
   activeTabId: null,
   activeSubTabId: 'all',
+  activeRatingFilter: 'all',
+  activeGenreFilter: 'all',
+  genrePickerSearch: '',
+  csvTargetMode: 'finished',
+  csvFranchiseName: '',
+  csvSession: null,
+  csvMatching: false,
+  csvProgress: { done: 0, total: 0 },
+  csvAbort: null,
   searchQuery: '',
   searchFilter: 'all',
   searchResults: [],
@@ -109,6 +206,8 @@ function navigateToTab(tabId) {
   ui.route = 'tab';
   ui.activeTabId = tabId;
   ui.activeSubTabId = 'all';
+  ui.activeRatingFilter = 'all';
+  ui.activeGenreFilter = 'all';
   clearQuickJump();
   transitions.navigate(dir, renderStage);
 }
@@ -123,9 +222,10 @@ function renderStage() {
 
 function renderLanding() {
   const { tabs, items } = store.getState();
+  const isFinished = ui.listMode === 'finished';
 
   stageEl.innerHTML = `
-    <section class="view-section" data-view="landing">
+    <section class="view-section" data-view="landing" data-list-mode="${ui.listMode}">
       <header class="landing-topbar" style="justify-content:flex-end;">
         <button class="btn" data-action="open-settings">⚙ Settings</button>
       </header>
@@ -140,7 +240,7 @@ function renderLanding() {
               class="search-input"
               type="text"
               autocomplete="off"
-              placeholder="Search movies, shows, docs, books, comics, music — or paste a YouTube / web link..."
+              placeholder="${isFinished ? 'Search watched movies, shows, anime, franchises to log in finished...' : 'Search movies, shows, docs, books, comics, music — or paste a YouTube / web link...'}"
               value="${esc(ui.searchQuery)}"
             />
             ${ui.searchQuery ? `<button class="btn btn-sm" data-action="clear-search">Clear</button>` : ''}
@@ -152,10 +252,26 @@ function renderLanding() {
           </div>
         </div>
 
-        <div class="landing-tabs-section">
+        <div class="mode-switch-wrap">
+          <button
+            type="button"
+            class="mode-switch-btn"
+            role="switch"
+            aria-checked="${isFinished ? 'true' : 'false'}"
+            data-action="toggle-list-mode"
+            title="Switch between finish (watchlist) and finished (watched list)"
+          >
+            <span class="mode-switch-track">
+              <span class="mode-switch-knob"></span>
+            </span>
+            <span class="mode-switch-label"><span class="mode-switch-root">finish</span><span class="mode-switch-ed">ed</span></span>
+          </button>
+        </div>
+
+        <div class="landing-tabs-section" style="margin-top:16px;">
           <div class="landing-tabs-row">
             ${tabs.map(tab => {
-              const count = items.filter(i => i.tabId === tab.id).length;
+              const count = items.filter(i => i.tabId === tab.id && (i.listMode || 'finish') === ui.listMode).length;
               const isQuick = ui.quickMatchedTabId === tab.id;
               return `
                 <button
@@ -288,22 +404,48 @@ function updateSearchPanelsOnly() {
 // Render Tab View
 // ==========================================================================
 function renderTabView() {
-  const { tabs } = store.getState();
+  const { tabs, settings } = store.getState();
   const tab = store.getTab(ui.activeTabId) || tabs[0];
   if (!tab) {
     navigateToLanding();
     return;
   }
   ui.activeTabId = tab.id;
+  const isFinished = ui.listMode === 'finished';
 
   const activeSubId = tab.hasSubTabs && ui.activeSubTabId !== 'all' ? ui.activeSubTabId : null;
-  const tabItems = store.getItemsForTab(tab.id, activeSubId);
-  const totalInTab = store.getItemsForTab(tab.id).length;
+  const baseTabItems = store.getItemsForTab(tab.id, activeSubId, ui.listMode);
+  const totalInTab = store.getItemsForTab(tab.id, null, ui.listMode).length;
+
+  let tabItems = [...baseTabItems];
+  const tiers = getRatingTiers(settings.ratingSystem);
+
+  if (isFinished) {
+    if (ui.activeRatingFilter !== 'all') {
+      tabItems = tabItems.filter(it => (it.rating || '') === ui.activeRatingFilter);
+    }
+    if (ui.activeGenreFilter !== 'all') {
+      const targetG = ui.activeGenreFilter.toLowerCase();
+      tabItems = tabItems.filter(it => getCombinedGenres(it).some(g => g.toLowerCase() === targetG));
+    }
+    const rankMap = Object.fromEntries(tiers.map(t => [t.id, t.rank ?? 0]));
+    tabItems.sort((a, b) => (rankMap[b.rating] || 0) - (rankMap[a.rating] || 0));
+  }
+
+  const presentGenres = isFinished
+    ? [...new Set(baseTabItems.flatMap(it => getCombinedGenres(it)))].sort((a, b) => a.localeCompare(b))
+    : [];
 
   stageEl.innerHTML = `
-    <section class="view-section" data-view="tab" data-tab-id="${esc(tab.id)}" data-tab-type="${esc(tab.type)}">
+    <section class="view-section" data-view="tab" data-tab-id="${esc(tab.id)}" data-tab-type="${esc(tab.type)}" data-list-mode="${ui.listMode}">
       <nav class="tab-navbar">
-        <button class="btn btn-sm" data-action="go-home">← Home</button>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button class="btn btn-sm" data-action="go-home">← Home</button>
+          <button class="nav-mode-pill ${isFinished ? 'is-finished' : ''}" data-action="toggle-list-mode" title="Click to switch between finish & finished">
+            <span class="nav-mode-dot"></span>
+            <span>${isFinished ? 'finished' : 'finish'}</span>
+          </button>
+        </div>
         <div class="tab-nav-pills">
           ${tabs.map(t => `
             <button
@@ -322,23 +464,54 @@ function renderTabView() {
       <header class="tab-header">
         <div class="tab-title-wrap">
           <h1 class="tab-heading">${esc(tab.name)}</h1>
-          <span class="count-badge">${tabItems.length}${activeSubId ? ` / ${totalInTab}` : ''}</span>
+          <span class="count-badge">${tabItems.length}${tabItems.length !== totalInTab ? ` / ${totalInTab}` : ''}</span>
         </div>
         <button class="btn btn-primary btn-sm" data-action="add-item-in-tab">+ Add Item</button>
       </header>
 
       ${tab.hasSubTabs ? renderSubTabsBar(tab) : ''}
 
+      ${isFinished && baseTabItems.length > 0 && tab.type !== 'text' ? `
+        <div class="finished-filter-bar">
+          <div class="chip-group">
+            <button class="rating-pill ${ui.activeRatingFilter === 'all' ? 'active' : ''}" style="--tier-color:#3d3d4f;" data-action="filter-tab-rating" data-rating="all">All (${baseTabItems.length})</button>
+            ${tiers.map(t => {
+              const cnt = baseTabItems.filter(it => it.rating === t.id).length;
+              return `
+                <button
+                  class="rating-pill ${ui.activeRatingFilter === t.id ? 'active' : ''}"
+                  style="--tier-color:${esc(t.color || '#e11d48')};"
+                  data-action="filter-tab-rating"
+                  data-rating="${esc(t.id)}"
+                >${esc(t.label)} (${cnt})</button>
+              `;
+            }).join('')}
+          </div>
+          ${presentGenres.length > 0 ? `
+            <select id="finished-genre-filter" class="select" style="width:auto;min-width:165px;padding:5px 10px;font-size:12.5px;">
+              <option value="all" ${ui.activeGenreFilter === 'all' ? 'selected' : ''}>All Genres</option>
+              ${presentGenres.map(g => `<option value="${esc(g)}" ${ui.activeGenreFilter.toLowerCase() === g.toLowerCase() ? 'selected' : ''}>${esc(g)}</option>`).join('')}
+            </select>
+          ` : ''}
+        </div>
+      ` : ''}
+
       ${tabItems.length === 0
         ? `<div class="empty-state">
-            <p style="margin:0 0 12px;">Nothing in <strong>${esc(tab.name)}</strong> yet.</p>
+            <p style="margin:0 0 12px;">Nothing in <strong>${esc(tab.name)}</strong> (${isFinished ? 'finished' : 'finish'}) yet.</p>
             <button class="btn btn-primary btn-sm" data-action="go-home">Search &amp; Add from Home</button>
             <button class="btn btn-sm" data-action="add-item-in-tab" style="margin-left:8px;">+ Add Link / Item</button>
+            ${isFinished ? `<button class="btn btn-sm" data-action="open-settings" data-section="csv" style="margin-left:8px;">Import Notion CSV</button>` : ''}
           </div>`
         : (tab.type === 'text' ? renderTextBlocksGrid(tabItems, tab) : renderPosterGrid(tabItems))
       }
     </section>
   `;
+
+  document.getElementById('finished-genre-filter')?.addEventListener('change', (e) => {
+    ui.activeGenreFilter = e.target.value;
+    renderTabView();
+  });
 }
 
 function renderSubTabsBar(tab) {
@@ -372,13 +545,16 @@ function renderSubTabsBar(tab) {
 }
 
 function renderPosterGrid(items) {
+  const { settings } = store.getState();
   return `
     <div class="poster-grid">
       ${items.map(item => {
         const ratio = item.aspectRatio || defaultAspectRatioForItem(item);
+        const isFinishedItem = (item.listMode || 'finish') === 'finished';
         return `
           <article class="poster-card" data-action="open-detail" data-item-id="${esc(item.id)}">
             <div class="poster-frame" style="aspect-ratio:${esc(ratio)};">
+              ${isFinishedItem && item.rating ? renderRatingBadgeHtml(item.rating, settings.ratingSystem, true) : ''}
               ${item.posterUrl
                 ? `<img
                     class="poster-img ${item.hdSharpen ? 'hd-sharpen' : ''} ${item.themeGrade ? 'theme-grade' : ''}"
@@ -545,9 +721,12 @@ function renderOttIconsHtml(ottIds) {
 }
 
 function renderFranchiseModalHtml(franchise) {
+  const { settings } = store.getState();
   const entries = franchise.franchiseEntries || [];
   const ratio = franchise.aspectRatio || '2/3';
   const editOn = ui.detailEditMode;
+  const isFinished = (franchise.listMode || 'finish') === 'finished';
+  const isOrdered = franchise.franchiseOrderMode === 'ordered';
   const movieCount = entries.filter(e => e.entryType !== 'Show').length;
   const showCount = entries.filter(e => e.entryType === 'Show').length;
   const countSummary = [
@@ -559,7 +738,10 @@ function renderFranchiseModalHtml(franchise) {
     <div class="modal-backdrop" data-action="close-modal-backdrop">
       <div class="modal-card wide" data-expand-view="franchise">
         <div class="modal-header">
-          <h2 class="modal-title">${esc(franchise.title)} <span style="color:var(--text-dim);font-weight:400;font-size:13px;">· ${esc(countSummary)}</span></h2>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;">
+            <h2 class="modal-title">${esc(franchise.title)} <span style="color:var(--text-dim);font-weight:400;font-size:13px;">· ${esc(countSummary)}</span></h2>
+            ${isFinished && franchise.rating ? renderRatingBadgeHtml(franchise.rating, settings.ratingSystem, false) : ''}
+          </div>
           <button class="btn btn-sm" data-action="close-modal">✕ Close</button>
         </div>
 
@@ -584,13 +766,38 @@ function renderFranchiseModalHtml(franchise) {
               </div>
               ${renderDescriptionBlockHtml(franchise.description, 'detail')}
 
-              <div class="detail-section-label" style="margin-top:16px;">Movies &amp; Shows in Franchise (${entries.length})</div>
+              ${isFinished && editOn ? `
+                <div style="margin-top:12px;">
+                  <div class="detail-section-label">Franchise Rating</div>
+                  ${renderRatingSelectorHtml(franchise.rating || '', settings.ratingSystem, 'detail')}
+                </div>
+              ` : ''}
+
+              <div class="franchise-section-bar">
+                <div class="detail-section-label" style="margin:0;">Movies &amp; Shows in Franchise (${entries.length})</div>
+                <div class="order-mode-toggle" title="Switch between Unordered and Ordered watch list">
+                  <button
+                    type="button"
+                    class="order-mode-btn ${!isOrdered ? 'active' : ''}"
+                    data-action="set-franchise-order-mode"
+                    data-mode="unordered"
+                  >Unordered</button>
+                  <button
+                    type="button"
+                    class="order-mode-btn ${isOrdered ? 'active' : ''}"
+                    data-action="set-franchise-order-mode"
+                    data-mode="ordered"
+                  >Ordered (1, 2, 3…)</button>
+                </div>
+              </div>
+
               ${entries.length === 0
                 ? `<div class="empty-state" style="padding:22px 14px;font-size:13px;">No entries fetched yet. Click <strong>↻ Refresh from Web/API</strong> or <strong>Edit Details</strong> to add movies/shows.</div>`
                 : `<div class="franchise-entries-grid">
-                    ${entries.map(en => `
+                    ${entries.map((en, idx) => `
                       <div class="franchise-entry-card" data-action="open-franchise-entry" data-entry-id="${esc(en.id)}">
                         <div class="franchise-entry-poster">
+                          ${isOrdered ? `<span class="franchise-order-badge">#${idx + 1}</span>` : ''}
                           ${en.posterUrl
                             ? `<img src="${esc(en.posterUrl)}" alt="${esc(en.title)}" loading="lazy" />`
                             : `<div class="poster-fallback" style="font-size:11.5px;">${esc(en.title)}</div>`
@@ -600,7 +807,16 @@ function renderFranchiseModalHtml(franchise) {
                         </div>
                         <div class="franchise-entry-info">
                           <div class="franchise-entry-title" title="${esc(en.title)}">${esc(en.title)}</div>
-                          ${en.year ? `<div class="franchise-entry-year">${esc(en.year)}</div>` : ''}
+                          <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:2px;">
+                            ${en.year ? `<div class="franchise-entry-year">${esc(en.year)}</div>` : '<span></span>'}
+                            ${isFinished && en.rating ? renderRatingBadgeHtml(en.rating, settings.ratingSystem, false) : ''}
+                          </div>
+                          ${editOn && isOrdered ? `
+                            <div class="franchise-entry-reorder">
+                              <button type="button" data-action="move-franchise-entry" data-entry-id="${esc(en.id)}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} title="Move earlier in watch order">←</button>
+                              <button type="button" data-action="move-franchise-entry" data-entry-id="${esc(en.id)}" data-dir="1" ${idx === entries.length - 1 ? 'disabled' : ''} title="Move later in watch order">→</button>
+                            </div>
+                          ` : ''}
                         </div>
                       </div>
                     `).join('')}
@@ -725,7 +941,11 @@ function renderDetailModalHtml() {
     `;
   }
 
-  // Movies / Shows / Documentaries / Comics (and Franchise child entry) expanded view
+  // Movies / Shows / Documentaries / Anime / Comics (and Franchise child entry) expanded view
+  const { settings } = store.getState();
+  const isFinished = (parent.listMode || 'finish') === 'finished';
+  const displayGenres = isFinished ? getCombinedGenres(item) : (item.genres || []);
+
   const hasDirectYt = Boolean(item.isYouTube && item.sourceUrl);
   const trailerHref = hasDirectYt
     ? item.sourceUrl
@@ -738,9 +958,10 @@ function renderDetailModalHtml() {
     <div class="modal-backdrop" data-action="close-modal-backdrop">
       <div class="modal-card wide" data-expand-view="media">
         <div class="modal-header">
-          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;">
             ${isChildEntry ? `<button class="btn btn-sm" data-action="back-to-franchise">← ${esc(parent.title)}</button>` : ''}
             <h2 class="modal-title">${esc(item.title)} ${item.year ? `<span style="color:var(--text-dim);font-weight:400;">(${esc(item.year)})</span>` : ''}</h2>
+            ${isFinished && item.rating ? renderRatingBadgeHtml(item.rating, settings.ratingSystem, false) : ''}
           </div>
           <button class="btn btn-sm" data-action="close-modal">✕ Close</button>
         </div>
@@ -765,12 +986,19 @@ function renderDetailModalHtml() {
               </div>
               ${renderDescriptionBlockHtml(item.description, 'detail')}
 
+              ${isFinished && editOn ? `
+                <div style="margin-top:12px;">
+                  <div class="detail-section-label">Rating (${esc(settings.ratingSystem?.name || 'Tier Rating')})</div>
+                  ${renderRatingSelectorHtml(item.rating || '', settings.ratingSystem, 'detail')}
+                </div>
+              ` : ''}
+
               <div class="field-row" style="margin-top:12px;">
                 <div>
                   <div class="detail-section-label">Genres</div>
                   <div class="meta-pill-row">
-                    ${(item.genres || []).length
-                      ? item.genres.map(g => `<span class="meta-pill">${esc(g)}</span>`).join('')
+                    ${displayGenres.length
+                      ? displayGenres.map(g => `<span class="meta-pill">${esc(g)}</span>`).join('')
                       : `<span style="font-size:13px;color:var(--text-dim);">None extracted</span>`
                     }
                   </div>
@@ -782,6 +1010,11 @@ function renderDetailModalHtml() {
                   </div>
                 </div>
               </div>
+
+              ${isFinished && editOn
+                ? renderGenrePickerHtml(displayGenres, item.genres || [], settings.customGenres || [], 'detail')
+                : ''
+              }
 
               <div class="detail-section-label">Available On (OTT)</div>
               <div class="ott-icons-row">
@@ -845,7 +1078,9 @@ async function openAddEditorFromResult(rawResult, forcedTabId = null) {
 
   ui.editorEditingId = null;
   ui.editorEnriching = true;
+  ui.genrePickerSearch = '';
   ui.editorDraft = {
+    listMode: ui.listMode,
     tabId: defaultTab.id,
     subTabId: defaultTab.hasSubTabs ? (defaultTab.subTabs[0]?.id || null) : null,
     title: rawResult.title || '',
@@ -853,6 +1088,9 @@ async function openAddEditorFromResult(rawResult, forcedTabId = null) {
     mediaType: rawResult.mediaType || defaultTab.type,
     description: rawResult.description || '',
     genres: [...(rawResult.genres || [])],
+    customGenres: [...(rawResult.genres || [])],
+    rating: '',
+    franchiseOrderMode: 'unordered',
     originalLanguage: rawResult.originalLanguage || '',
     cast: [...(rawResult.cast || [])],
     ottPlatforms: [...(rawResult.ottPlatforms || [])],
@@ -887,7 +1125,19 @@ async function openAddEditorFromResult(rawResult, forcedTabId = null) {
       const enriched = await enrichItemDetails(rawResult, { apis: settings.apis, region: settings.region });
       if (ui.modal === 'editor' && ui.editorDraft) {
         if (enriched.description) ui.editorDraft.description = enriched.description;
-        if (enriched.genres?.length) ui.editorDraft.genres = enriched.genres;
+        if (enriched.genres?.length) {
+          ui.editorDraft.genres = enriched.genres;
+          const cur = ui.editorDraft.customGenres || [];
+          const seen = new Set(cur.map(g => g.toLowerCase()));
+          const merged = [...cur];
+          for (const g of enriched.genres) {
+            if (!seen.has(g.toLowerCase())) {
+              seen.add(g.toLowerCase());
+              merged.push(g);
+            }
+          }
+          ui.editorDraft.customGenres = merged;
+        }
         if (enriched.originalLanguage) ui.editorDraft.originalLanguage = enriched.originalLanguage;
         if (enriched.cast?.length) ui.editorDraft.cast = enriched.cast;
         if (enriched.ottPlatforms?.length) ui.editorDraft.ottPlatforms = enriched.ottPlatforms;
@@ -925,10 +1175,11 @@ function openEditModalForExisting(itemId) {
 function renderEditorModalHtml() {
   const d = ui.editorDraft;
   if (!d) return '';
-  const { tabs } = store.getState();
+  const { tabs, settings } = store.getState();
   const targetTab = store.getTab(d.tabId) || tabs[0];
   const isTextOnly = targetTab.type === 'text';
   const isBook = targetTab.type === 'book';
+  const isFinishedDraft = (d.listMode || ui.listMode) === 'finished';
   const ratio = d.aspectRatio || (d.isYouTube ? '16/9' : '2/3');
 
   return `
@@ -1051,6 +1302,14 @@ function renderEditorModalHtml() {
                 </div>
               </div>
             </div>
+
+            ${isFinishedDraft ? `
+              <div class="settings-card" style="margin-bottom:14px;">
+                <label class="label">Rating — ${esc(settings.ratingSystem?.name || 'Tier Rating')} (finished only)</label>
+                ${renderRatingSelectorHtml(d.rating || '', settings.ratingSystem, 'editor')}
+                ${renderGenrePickerHtml(d.customGenres || d.genres || [], d.genres || [], settings.customGenres || [], 'editor')}
+              </div>
+            ` : ''}
 
             <div class="auto-meta-box">
               <div class="auto-meta-header">
@@ -1229,13 +1488,16 @@ function saveEditorModal() {
     showToast('Please enter a title.');
     return;
   }
+  if ((d.listMode || ui.listMode) === 'finished' && Array.isArray(d.customGenres)) {
+    d.genres = [];
+  }
   if (ui.editorEditingId) {
     store.updateItem(ui.editorEditingId, d);
     showToast(`Updated "${d.title}"`);
   } else {
     store.addItem(d);
     const tab = store.getTab(d.tabId);
-    showToast(`Added "${d.title}" to ${tab?.name || 'Watchlist'}`);
+    showToast(`Added "${d.title}" to ${tab?.name || 'Watchlist'} (${d.listMode || ui.listMode})`);
   }
   closeModal();
   renderStage();
@@ -1257,9 +1519,12 @@ function renderSettingsModalHtml() {
   const navItems = [
     { id: 'versions', label: 'Versions & Motion' },
     { id: 'tabs',     label: 'Tabs & Sub-Tabs' },
+    { id: 'genres',   label: 'Genres (finished)' },
+    { id: 'ratings',  label: 'Ratings (finished)' },
+    { id: 'csv',      label: 'Import CSV' },
     { id: 'keyboard', label: 'Keyboard' },
     { id: 'apis',     label: 'APIs' },
-    { id: 'data',     label: 'Import / Export' }
+    { id: 'data',     label: 'Backup / Reset' }
   ];
 
   let bodyHtml = '';
@@ -1368,6 +1633,170 @@ function renderSettingsModalHtml() {
           </div>
         `).join('')}
       </div>
+    `;
+  } else if (sec === 'genres') {
+    const customGenres = settings.customGenres || [];
+    bodyHtml = `
+      <div class="settings-card">
+        <label class="label">Add Custom Genre Card (used in finished mode)</label>
+        <div style="display:flex;gap:8px;">
+          <input id="new-custom-genre-input" class="input" placeholder="e.g. Cyberpunk, Feel Good, Slow Burn..." />
+          <button class="btn btn-primary btn-sm" data-action="add-custom-genre">+ Add Genre</button>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+          <label class="label" style="margin:0;">Saved Genre Cards (${customGenres.length})</label>
+          <button class="btn btn-sm" data-action="reset-custom-genres">Reset Notion Defaults</button>
+        </div>
+        <div class="genre-cards-wrap" style="max-height:300px;">
+          ${customGenres.map(g => `
+            <span class="genre-card-chip">
+              <span>${esc(g)}</span>
+              <button type="button" class="genre-del-x" data-action="remove-custom-genre" data-genre="${esc(g)}" title="Remove genre card">✕</button>
+            </span>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  } else if (sec === 'ratings') {
+    const rs = settings.ratingSystem || { name: 'Tier Rating', tiers: [] };
+    const tiers = getRatingTiers(rs);
+    bodyHtml = `
+      <div class="settings-card">
+        <label class="label">Rating System Name (finished mode only)</label>
+        <div style="display:flex;gap:8px;">
+          <input id="rating-system-name-input" class="input" value="${esc(rs.name || 'Tier Rating')}" />
+          <button class="btn btn-sm" data-action="save-rating-system-name">Save Name</button>
+        </div>
+        <p style="font-size:12px;color:var(--text-dim);margin:8px 0 0;">Ordered from highest rank (top) to lowest (bottom). You can add, remove, or reorder tiers anytime.</p>
+      </div>
+
+      <div class="settings-card">
+        <label class="label">Add New Rating Tier</label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="new-rating-tier-label" class="input" placeholder="Tier label (e.g. Masterpiece, 10/10, Rewatch)..." />
+          <input id="new-rating-tier-color" type="color" value="#a855f7" style="width:42px;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--surface);cursor:pointer;" />
+          <button class="btn btn-primary btn-sm" data-action="add-rating-tier">+ Add Tier</button>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <label class="label" style="margin:0;">Active Tiers (Highest → Lowest)</label>
+          <button class="btn btn-sm" data-action="reset-rating-system">Reset to LTL &gt; Cinema &gt; Go for it</button>
+        </div>
+        ${tiers.map((t, idx) => `
+          <div class="tab-manage-row" style="align-items:center;">
+            <span style="width:12px;height:12px;border-radius:50%;background:${esc(t.color || '#e11d48')};display:inline-block;flex-shrink:0;"></span>
+            <strong style="flex:1;font-size:13.5px;">${esc(t.label)}</strong>
+            <span class="source-tag">Rank #${idx + 1}</span>
+            <button class="btn btn-sm" data-action="move-rating-tier" data-tier-id="${esc(t.id)}" data-dir="-1" ${idx === 0 ? 'disabled' : ''}>↑</button>
+            <button class="btn btn-sm" data-action="move-rating-tier" data-tier-id="${esc(t.id)}" data-dir="1" ${idx === tiers.length - 1 ? 'disabled' : ''}>↓</button>
+            ${tiers.length > 1 ? `<button class="btn btn-danger btn-sm" data-action="remove-rating-tier" data-tier-id="${esc(t.id)}">Remove</button>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } else if (sec === 'csv') {
+    const sess = ui.csvSession;
+    const pct = ui.csvProgress.total > 0 ? Math.round((ui.csvProgress.done / ui.csvProgress.total) * 100) : 0;
+    const includedCount = sess ? sess.rows.filter(r => r.include).length : 0;
+    bodyHtml = `
+      <div class="settings-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+          <label class="label" style="margin:0;">Import Target List</label>
+          <div class="order-mode-toggle">
+            <button type="button" class="order-mode-btn ${ui.csvTargetMode === 'finished' ? 'active' : ''}" data-action="set-csv-target-mode" data-mode="finished">finished (Watched)</button>
+            <button type="button" class="order-mode-btn ${ui.csvTargetMode === 'finish' ? 'active' : ''}" data-action="set-csv-target-mode" data-mode="finish">finish (Watchlist)</button>
+          </div>
+        </div>
+
+        <label class="label">1. Master Notion CSV (Auto-Routes Movies, Shows, Documentaries, Anime &amp; Franchise)</label>
+        <div style="margin-bottom:12px;">
+          <label class="btn btn-primary btn-sm" style="margin:0;">
+            Upload Master CSV (Auto-Route)
+            <input type="file" accept=".csv,text/csv" class="hidden" data-csv-target="master" />
+          </label>
+        </div>
+
+        <label class="label">2. Or Import Directly Into a Specific Tab</label>
+        <div class="csv-import-grid">
+          <label class="btn btn-sm" style="margin:0;">Import Movies CSV<input type="file" accept=".csv,text/csv" class="hidden" data-csv-target="movies" /></label>
+          <label class="btn btn-sm" style="margin:0;">Import Shows CSV<input type="file" accept=".csv,text/csv" class="hidden" data-csv-target="shows" /></label>
+          <label class="btn btn-sm" style="margin:0;">Import Docs CSV<input type="file" accept=".csv,text/csv" class="hidden" data-csv-target="documentaries" /></label>
+          <label class="btn btn-sm" style="margin:0;">Import Anime CSV<input type="file" accept=".csv,text/csv" class="hidden" data-csv-target="anime" /></label>
+        </div>
+
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+          <label class="label">3. Import Franchise CSV (Skips Watch = No rows &amp; preserves Watch Order)</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input id="csv-franchise-name" class="input" style="flex:1;min-width:180px;padding:7px 10px;font-size:13px;" placeholder="Franchise Name (e.g. Batman, MCU, Harry Potter)..." value="${esc(ui.csvFranchiseName)}" />
+            <label class="btn btn-sm" style="margin:0;">
+              Import Franchise CSV
+              <input type="file" accept=".csv,text/csv" class="hidden" data-csv-target="franchise" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      ${sess ? `
+        <div class="settings-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <div>
+              <strong style="font-size:13.5px;">Parsed ${sess.rows.length} rows</strong>
+              ${sess.importTarget === 'franchise' ? ` <span class="source-tag">Franchise: ${esc(sess.franchiseName || 'Untitled')}</span>` : ''}
+              ${sess.skippedCount > 0 ? ` <span class="source-tag">Skipped ${sess.skippedCount} Watch=No</span>` : ''}
+              ${sess.newGenres.length > 0 ? ` <span class="source-tag">+${sess.newGenres.length} new genres</span>` : ''}
+            </div>
+            <button class="btn btn-sm" data-action="clear-csv-session">Clear</button>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            ${!ui.csvMatching ? `
+              <button class="btn btn-primary btn-sm" data-action="run-csv-batch-match">Fetch Posters &amp; Metadata (${includedCount})</button>
+              <button class="btn btn-sm" data-action="commit-csv-import" ${includedCount === 0 ? 'disabled' : ''}>Commit Import (${includedCount})</button>
+            ` : `
+              <button class="btn btn-danger btn-sm" data-action="cancel-csv-batch-match">Stop Fetching (${ui.csvProgress.done}/${ui.csvProgress.total})</button>
+            `}
+          </div>
+
+          ${ui.csvMatching || ui.csvProgress.total > 0 ? `
+            <div class="csv-progress-bar"><div class="csv-progress-fill" style="width:${pct}%;"></div></div>
+          ` : ''}
+
+          <div class="csv-review-table-wrap">
+            ${sess.rows.map((r, idx) => {
+              const poster = r.matchedData?.posterUrl || '';
+              return `
+                <div class="csv-review-row">
+                  <input type="checkbox" ${r.include ? 'checked' : ''} data-action="toggle-csv-row" data-idx="${idx}" />
+                  ${poster
+                    ? `<img src="${esc(poster)}" alt="" style="width:32px;height:46px;object-fit:cover;border-radius:4px;border:1px solid var(--border);" />`
+                    : `<div style="width:32px;height:46px;border-radius:4px;background:var(--surface-2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--text-dim);">${idx + 1}</div>`
+                  }
+                  <div style="min-width:0;">
+                    <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.title)}</div>
+                    <div style="font-size:11.5px;color:var(--text-muted);display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
+                      <span class="source-tag">${esc(sess.importTarget === 'franchise' ? r.entryType : r.targetTabId)}</span>
+                      ${r.rawLvl ? `<span class="source-tag">${esc(r.rawLvl)}</span>` : ''}
+                      ${r.originalLanguage ? `<span>${esc(r.originalLanguage)}</span>` : ''}
+                      ${r.customGenres.length ? `<span>· ${esc(r.customGenres.slice(0, 3).join(', '))}${r.customGenres.length > 3 ? '…' : ''}</span>` : ''}
+                    </div>
+                    ${r.candidates.length > 1 ? `
+                      <select class="select" style="margin-top:5px;padding:3px 7px;font-size:11.5px;" data-csv-cand-idx="${idx}">
+                        ${r.candidates.map((c, ci) => `<option value="${ci}" ${ci === r.selectedCandidateIdx ? 'selected' : ''}>${esc(c.title)} ${c.year ? `(${esc(c.year)})` : ''} — ${esc(c.sourceProvider)}</option>`).join('')}
+                      </select>
+                    ` : ''}
+                  </div>
+                  <span class="csv-conf-badge csv-conf-${esc(r.matchStatus)}">${esc(r.matchStatus)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : ''}
     `;
   } else if (sec === 'keyboard') {
     bodyHtml = `
@@ -1505,6 +1934,60 @@ function bindSettingsLiveEvents() {
 
   document.getElementById('import-json-replace')?.addEventListener('change', handleImport('replace'));
   document.getElementById('import-json-merge')?.addEventListener('change', handleImport('merge'));
+
+  document.getElementById('csv-franchise-name')?.addEventListener('input', (e) => {
+    ui.csvFranchiseName = e.target.value;
+    if (ui.csvSession && ui.csvSession.importTarget === 'franchise') {
+      ui.csvSession.franchiseName = e.target.value.trim();
+    }
+  });
+
+  document.querySelectorAll('input[data-csv-target]').forEach(inp => {
+    inp.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const target = e.target.dataset.csvTarget;
+      const { settings } = store.getState();
+      let fName = (document.getElementById('csv-franchise-name')?.value || ui.csvFranchiseName || '').trim();
+      if (target === 'franchise' && !fName) {
+        fName = file.name.replace(/\.csv$/i, '').replace(/[_-]+/g, ' ').trim();
+        ui.csvFranchiseName = fName;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const parsed = parseNotionCsv(String(reader.result || ''), {
+          importTarget: target,
+          franchiseName: fName,
+          listMode: ui.csvTargetMode,
+          ratingSystem: settings.ratingSystem,
+          existingGenres: settings.customGenres
+        });
+        if (parsed.error) {
+          showToast(parsed.error);
+          return;
+        }
+        ui.csvSession = parsed;
+        ui.csvProgress = { done: 0, total: 0 };
+        renderModal();
+        showToast(`Parsed ${parsed.rows.length} rows${parsed.skippedCount ? ` (skipped ${parsed.skippedCount} Watch=No)` : ''}`);
+      };
+      reader.readAsText(file);
+    });
+  });
+
+  document.querySelectorAll('select[data-csv-cand-idx]').forEach(sel => {
+    sel.addEventListener('change', (e) => {
+      const rowIdx = Number(e.target.dataset.csvCandIdx);
+      const candIdx = Number(e.target.value);
+      const row = ui.csvSession?.rows?.[rowIdx];
+      if (row && row.candidates[candIdx]) {
+        row.selectedCandidateIdx = candIdx;
+        row.matchedData = row.candidates[candIdx];
+        row.matchStatus = 'high';
+        renderModal();
+      }
+    });
+  });
 }
 
 // ==========================================================================
@@ -1542,6 +2025,8 @@ function renderConfirmModalHtml() {
 // ==========================================================================
 // Modal Dispatcher
 // ==========================================================================
+let lastRenderedModalKey = null;
+
 function renderModal() {
   if (ui.cropCleanup) {
     ui.cropCleanup();
@@ -1550,14 +2035,29 @@ function renderModal() {
 
   if (!ui.modal) {
     modalRoot.innerHTML = '';
+    lastRenderedModalKey = null;
     return;
   }
 
+  // Preserve scroll positions when re-rendering the same open modal (prevents jump-to-top)
+  const modalKey = `${ui.modal}:${ui.settingsSection || ''}:${ui.detailItemId || ''}:${ui.detailEntryId || ''}:${ui.editorEditingId || ''}`;
+  const shouldRestoreScroll = modalKey === lastRenderedModalKey;
+  const savedScroll = shouldRestoreScroll ? {
+    backdrop: modalRoot.querySelector('.modal-backdrop')?.scrollTop ?? 0,
+    card: modalRoot.querySelector('.modal-card')?.scrollTop ?? 0,
+    body: modalRoot.querySelector('.modal-body')?.scrollTop ?? 0,
+    genres: modalRoot.querySelector('.genre-cards-wrap')?.scrollTop ?? 0,
+    cast: modalRoot.querySelector('.cast-column')?.scrollTop ?? 0,
+    csv: modalRoot.querySelector('.csv-review-table-wrap')?.scrollTop ?? 0
+  } : null;
+
   if (ui.modal === 'detail') {
     modalRoot.innerHTML = renderDetailModalHtml();
+    bindGenrePickerFilter('detail');
   } else if (ui.modal === 'editor') {
     modalRoot.innerHTML = renderEditorModalHtml();
     bindEditorLiveEvents();
+    bindGenrePickerFilter('editor');
   } else if (ui.modal === 'settings') {
     modalRoot.innerHTML = renderSettingsModalHtml();
     bindSettingsLiveEvents();
@@ -1565,6 +2065,42 @@ function renderModal() {
     modalRoot.innerHTML = renderConfirmModalHtml();
     document.getElementById('confirm-prompt-input')?.focus();
   }
+
+  lastRenderedModalKey = modalKey;
+
+  if (savedScroll) {
+    const restore = () => {
+      const bd = modalRoot.querySelector('.modal-backdrop');
+      const mc = modalRoot.querySelector('.modal-card');
+      const mb = modalRoot.querySelector('.modal-body');
+      const gc = modalRoot.querySelector('.genre-cards-wrap');
+      const cc = modalRoot.querySelector('.cast-column');
+      const cv = modalRoot.querySelector('.csv-review-table-wrap');
+      if (bd) bd.scrollTop = savedScroll.backdrop;
+      if (mc) mc.scrollTop = savedScroll.card;
+      if (mb) mb.scrollTop = savedScroll.body;
+      if (gc) gc.scrollTop = savedScroll.genres;
+      if (cc) cc.scrollTop = savedScroll.cast;
+      if (cv) cv.scrollTop = savedScroll.csv;
+    };
+    restore();
+    requestAnimationFrame(restore);
+  }
+}
+
+function bindGenrePickerFilter(scope) {
+  const inp = document.getElementById(`genre-picker-filter-${scope}`);
+  if (!inp) return;
+  inp.addEventListener('input', (e) => {
+    ui.genrePickerSearch = e.target.value;
+    const caret = e.target.selectionStart;
+    renderModal();
+    const nextInp = document.getElementById(`genre-picker-filter-${scope}`);
+    if (nextInp) {
+      nextInp.focus();
+      try { nextInp.setSelectionRange(caret, caret); } catch {}
+    }
+  });
 }
 
 function closeModal() {
@@ -1598,6 +2134,252 @@ document.addEventListener('click', async (e) => {
     case 'go-home':
       navigateToLanding();
       break;
+    case 'toggle-list-mode':
+      ui.listMode = ui.listMode === 'finish' ? 'finished' : 'finish';
+      ui.activeRatingFilter = 'all';
+      ui.activeGenreFilter = 'all';
+      transitions.navigate('forward', renderStage);
+      break;
+    case 'filter-tab-rating':
+      ui.activeRatingFilter = target.dataset.rating || 'all';
+      renderTabView();
+      break;
+    case 'set-franchise-order-mode': {
+      const parent = store.getItem(ui.detailItemId);
+      if (!parent) break;
+      const mode = target.dataset.mode === 'ordered' ? 'ordered' : 'unordered';
+      store.updateItem(parent.id, { franchiseOrderMode: mode });
+      renderModal();
+      showToast(mode === 'ordered' ? 'Switched to Ordered watch list' : 'Switched to Unordered list');
+      break;
+    }
+    case 'move-franchise-entry': {
+      e.stopPropagation();
+      const entryId = target.dataset.entryId;
+      const dir = Number(target.dataset.dir);
+      if (ui.detailItemId && entryId) {
+        store.reorderFranchiseEntry(ui.detailItemId, entryId, dir);
+        renderModal();
+      }
+      break;
+    }
+    case 'set-item-rating': {
+      const scope = target.dataset.scope;
+      const rating = target.dataset.rating || '';
+      if (scope === 'editor' && ui.editorDraft) {
+        syncEditorInputsToDraft();
+        ui.editorDraft.rating = rating;
+        renderModal();
+      } else if (scope === 'detail' && ui.detailItemId) {
+        updateActiveDetailRecord({ rating });
+        renderModal();
+        renderStage();
+      }
+      break;
+    }
+    case 'toggle-item-genre': {
+      const scope = target.dataset.scope;
+      const genre = target.dataset.genre || '';
+      if (!genre) break;
+      const toggleIn = (arr) => {
+        const list = [...(arr || [])];
+        const idx = list.findIndex(g => g.toLowerCase() === genre.toLowerCase());
+        if (idx >= 0) list.splice(idx, 1);
+        else list.push(genre);
+        return list;
+      };
+      if (scope === 'editor' && ui.editorDraft) {
+        syncEditorInputsToDraft();
+        const current = ui.editorDraft.customGenres || ui.editorDraft.genres || [];
+        ui.editorDraft.customGenres = toggleIn(current);
+        renderModal();
+      } else if (scope === 'detail' && ui.detailItemId) {
+        const ctx = getActiveDetailRecord();
+        if (ctx) {
+          const combined = getCombinedGenres(ctx.record);
+          const next = toggleIn(combined);
+          updateActiveDetailRecord({ customGenres: next, genres: [] });
+          renderModal();
+          renderStage();
+        }
+      }
+      break;
+    }
+    case 'quick-add-genre': {
+      const scope = target.dataset.scope;
+      const inp = document.getElementById(`genre-picker-filter-${scope}`);
+      const label = (inp?.value || ui.genrePickerSearch || '').trim();
+      if (!label) {
+        showToast('Type a genre name first');
+        break;
+      }
+      store.addCustomGenre(label);
+      ui.genrePickerSearch = '';
+      if (scope === 'editor' && ui.editorDraft) {
+        syncEditorInputsToDraft();
+        const cur = ui.editorDraft.customGenres || [];
+        if (!cur.some(g => g.toLowerCase() === label.toLowerCase())) {
+          ui.editorDraft.customGenres = [...cur, label];
+        }
+      } else if (scope === 'detail' && ui.detailItemId) {
+        const ctx = getActiveDetailRecord();
+        if (ctx) {
+          const combined = getCombinedGenres(ctx.record);
+          if (!combined.some(g => g.toLowerCase() === label.toLowerCase())) {
+            updateActiveDetailRecord({ customGenres: [...combined, label], genres: [] });
+          }
+        }
+      }
+      renderModal();
+      showToast(`Added genre "${label}"`);
+      break;
+    }
+    case 'add-custom-genre': {
+      const inp = document.getElementById('new-custom-genre-input');
+      const val = (inp?.value || '').trim();
+      if (!val) { showToast('Enter a genre name'); break; }
+      if (store.addCustomGenre(val)) {
+        renderModal();
+        showToast(`Added genre card "${val}"`);
+      } else {
+        showToast('Genre already exists');
+      }
+      break;
+    }
+    case 'remove-custom-genre':
+      store.removeCustomGenre(target.dataset.genre);
+      renderModal();
+      showToast('Removed genre card');
+      break;
+    case 'reset-custom-genres':
+      store.resetCustomGenres();
+      renderModal();
+      showToast('Reset genre cards to Notion defaults');
+      break;
+    case 'save-rating-system-name': {
+      const val = (document.getElementById('rating-system-name-input')?.value || '').trim();
+      if (val) {
+        store.updateRatingSystemName(val);
+        showToast('Rating system name updated');
+      }
+      break;
+    }
+    case 'add-rating-tier': {
+      const label = (document.getElementById('new-rating-tier-label')?.value || '').trim();
+      const color = document.getElementById('new-rating-tier-color')?.value || '#a855f7';
+      if (!label) { showToast('Enter a tier label'); break; }
+      if (store.addRatingTier({ label, color })) {
+        renderModal();
+        showToast(`Added tier "${label}"`);
+      } else {
+        showToast('Tier already exists');
+      }
+      break;
+    }
+    case 'move-rating-tier':
+      store.moveRatingTier(target.dataset.tierId, Number(target.dataset.dir));
+      renderModal();
+      break;
+    case 'remove-rating-tier':
+      store.removeRatingTier(target.dataset.tierId);
+      renderModal();
+      showToast('Removed rating tier');
+      break;
+    case 'reset-rating-system':
+      store.resetRatingSystem();
+      renderModal();
+      showToast('Reset to LTL > Cinema > Go for it');
+      break;
+    case 'set-csv-target-mode':
+      ui.csvTargetMode = target.dataset.mode === 'finish' ? 'finish' : 'finished';
+      if (ui.csvSession) ui.csvSession.listMode = ui.csvTargetMode;
+      renderModal();
+      break;
+    case 'clear-csv-session':
+      if (ui.csvAbort) ui.csvAbort.abort();
+      ui.csvSession = null;
+      ui.csvMatching = false;
+      ui.csvProgress = { done: 0, total: 0 };
+      renderModal();
+      break;
+    case 'toggle-csv-row': {
+      const idx = Number(target.dataset.idx);
+      const row = ui.csvSession?.rows?.[idx];
+      if (row) {
+        row.include = Boolean(target.checked);
+        renderModal();
+      }
+      break;
+    }
+    case 'cancel-csv-batch-match':
+      if (ui.csvAbort) ui.csvAbort.abort();
+      ui.csvMatching = false;
+      renderModal();
+      showToast('Stopped batch fetching');
+      break;
+    case 'run-csv-batch-match': {
+      if (!ui.csvSession || ui.csvMatching) break;
+      const { settings } = store.getState();
+      const rows = ui.csvSession.rows;
+      const targetIndices = rows.map((r, i) => (r.include ? i : -1)).filter(i => i >= 0);
+      ui.csvMatching = true;
+      ui.csvAbort = new AbortController();
+      ui.csvProgress = { done: 0, total: targetIndices.length };
+      renderModal();
+
+      const CONCURRENCY = 3;
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < targetIndices.length) {
+          if (ui.csvAbort.signal.aborted) break;
+          const idx = targetIndices[cursor++];
+          const updated = await matchCsvRowWithApis(rows[idx], {
+            apis: settings.apis,
+            region: settings.region,
+            signal: ui.csvAbort.signal
+          });
+          if (ui.csvSession && ui.csvSession.rows[idx]) {
+            ui.csvSession.rows[idx] = updated;
+          }
+          ui.csvProgress.done++;
+          if (ui.modal === 'settings' && ui.settingsSection === 'csv') {
+            renderModal();
+          }
+        }
+      };
+      try {
+        await Promise.all(Array.from({ length: Math.min(CONCURRENCY, targetIndices.length) }, worker));
+      } catch {
+        // Ignore abort errors
+      } finally {
+        ui.csvMatching = false;
+        if (ui.modal === 'settings' && ui.settingsSection === 'csv') renderModal();
+        showToast('Poster & metadata matching complete');
+      }
+      break;
+    }
+    case 'commit-csv-import': {
+      if (!ui.csvSession) break;
+      if (ui.csvSession.newGenres?.length) {
+        store.addCustomGenresBatch(ui.csvSession.newGenres);
+      }
+      const itemsToInsert = buildStoreItemsFromCsvSession(ui.csvSession);
+      if (!itemsToInsert.length) {
+        showToast('No rows selected to import');
+        break;
+      }
+      store.addItemsBatch(itemsToInsert);
+      const count = ui.csvSession.importTarget === 'franchise'
+        ? `${itemsToInsert[0].franchiseEntries.length} titles into Franchise "${itemsToInsert[0].title}"`
+        : `${itemsToInsert.length} items`;
+      ui.listMode = ui.csvSession.listMode || 'finished';
+      ui.csvSession = null;
+      ui.csvProgress = { done: 0, total: 0 };
+      closeModal();
+      renderStage();
+      showToast(`Imported ${count} into ${ui.listMode}`);
+      break;
+    }
     case 'open-tab':
       navigateToTab(target.dataset.tabId);
       break;
@@ -1722,8 +2504,8 @@ document.addEventListener('click', async (e) => {
       renderModal();
       break;
     case 'open-franchise-entry': {
-      // Ignore if clicking the delete X inside the card
-      if (e.target.closest('[data-action="remove-franchise-entry"]')) break;
+      // Ignore if clicking the delete X or reorder arrows inside the card
+      if (e.target.closest('[data-action="remove-franchise-entry"], [data-action="move-franchise-entry"]')) break;
       const entryId = target.dataset.entryId;
       const parent = store.getItem(ui.detailItemId);
       const entry = parent?.franchiseEntries?.find(en => en.id === entryId);
