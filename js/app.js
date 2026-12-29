@@ -2486,7 +2486,7 @@ async function runCsvBatchMatch() {
         signal: ui.csvAbort.signal
       });
       if (ui.csvSession && ui.csvSession.rows[idx]) {
-        ui.csvSession.rows[idx] = updated;
+        Object.assign(ui.csvSession.rows[idx], updated);
       }
       ui.csvProgress.done++;
       if (ui.modal === 'settings' && ui.settingsSection === 'csv') {
