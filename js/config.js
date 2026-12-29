@@ -34,6 +34,13 @@ export const DEFAULT_TABS = [
     subTabs: []
   },
   {
+    id: 'franchise',
+    name: 'Franchise',
+    type: 'franchise',
+    hasSubTabs: false,
+    subTabs: []
+  },
+  {
     id: 'books',
     name: 'Books',
     type: 'book',

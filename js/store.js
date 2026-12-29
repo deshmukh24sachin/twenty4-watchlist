@@ -33,7 +33,7 @@ class WatchlistStore {
 
   _defaultState() {
     return {
-      schemaVersion: 3,
+      schemaVersion: 4,
       tabs: deepClone(DEFAULT_TABS),
       items: [],
       settings: deepClone(DEFAULT_SETTINGS)
@@ -74,8 +74,8 @@ class WatchlistStore {
         }))
       : base.tabs;
 
-    // Schema v2 -> v3 migration: split combined "Movies & Shows & Docs" into Movies, Shows, Documentaries
-    if (!raw.schemaVersion || raw.schemaVersion < 3) {
+    // Schema v2/v3 -> v4 migration: ensure Movies, Shows, Documentaries & Franchise exist
+    if (!raw.schemaVersion || raw.schemaVersion < 4) {
       tabs = tabs.map(t => (t.id === 'movies' && /movies\s*&\s*shows/i.test(t.name) ? { ...t, name: 'Movies' } : t));
       const existingIds = new Set(tabs.map(t => t.id));
       const moviesIdx = tabs.findIndex(t => t.id === 'movies');
@@ -99,12 +99,13 @@ class WatchlistStore {
       ? raw.items.map(it => ({
           ...it,
           aspectRatio: it.aspectRatio || defaultAspectRatioForItem(it),
-          cast: Array.isArray(it.cast) ? it.cast.map(normalizeCastEntry).filter(Boolean) : []
+          cast: Array.isArray(it.cast) ? it.cast.map(normalizeCastEntry).filter(Boolean) : [],
+          franchiseEntries: Array.isArray(it.franchiseEntries) ? it.franchiseEntries : []
         }))
       : [];
 
     return {
-      schemaVersion: 3,
+      schemaVersion: 4,
       tabs,
       items,
       settings
@@ -258,8 +259,10 @@ class WatchlistStore {
       sourceProvider: itemData.sourceProvider || 'Manual',
       tmdbId: itemData.tmdbId || null,
       tmdbType: itemData.tmdbType || null,
+      tmdbCollectionId: itemData.tmdbCollectionId || null,
       tvmazeId: itemData.tvmazeId || null,
       imdbId: itemData.imdbId || null,
+      franchiseEntries: Array.isArray(itemData.franchiseEntries) ? itemData.franchiseEntries : [],
       year: itemData.year || '',
       // Poster, aspect ratio & crop settings
       posterUrl: itemData.posterUrl || '',

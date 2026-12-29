@@ -55,9 +55,14 @@ const ui = {
   editorEditingId: null,
   editorEnriching: false,
   detailItemId: null,
+  detailEntryId: null,       // non-null when viewing a specific movie/show inside a Franchise
+  detailEditMode: false,     // toggled by footer "Edit Details" button
   detailRefreshing: false,
   editingDescTarget: null,   // null | 'detail' | 'editor'
   editingCastTarget: null,   // null | { scope: 'detail'|'editor', index: number }
+  franchiseSearchQuery: '',
+  franchiseSearchResults: [],
+  franchiseSearchLoading: false,
   confirmPayload: null,
   cropCleanup: null
 };
@@ -429,11 +434,40 @@ function openDetailModal(itemId) {
   if (!item) return;
   ui.modal = 'detail';
   ui.detailItemId = itemId;
+  ui.detailEntryId = null;
+  ui.detailEditMode = false;
+  ui.editingDescTarget = null;
+  ui.editingCastTarget = null;
+  ui.franchiseSearchQuery = '';
+  ui.franchiseSearchResults = [];
   ui.detailRefreshing = false;
   renderModal();
 }
 
-function renderCastListHtml(castList, scope = 'detail') {
+function getActiveDetailRecord() {
+  const parent = store.getItem(ui.detailItemId);
+  if (!parent) return null;
+  if (ui.detailEntryId) {
+    const entry = (parent.franchiseEntries || []).find(e => e.id === ui.detailEntryId);
+    return entry ? { record: entry, parent, isChildEntry: true } : { record: parent, parent, isChildEntry: false };
+  }
+  return { record: parent, parent, isChildEntry: false };
+}
+
+function updateActiveDetailRecord(patch) {
+  const ctx = getActiveDetailRecord();
+  if (!ctx) return;
+  if (ctx.isChildEntry) {
+    const nextEntries = (ctx.parent.franchiseEntries || []).map(e =>
+      e.id === ctx.record.id ? { ...e, ...patch } : e
+    );
+    store.updateItem(ctx.parent.id, { franchiseEntries: nextEntries });
+  } else {
+    store.updateItem(ctx.parent.id, patch);
+  }
+}
+
+function renderCastListHtml(castList, scope = 'detail', showControls = false) {
   if (!castList || castList.length === 0) {
     return `<span style="color:var(--text-dim);font-size:12.5px;">No cast listed. Extracted automatically from web/API (or use Refresh).</span>`;
   }
@@ -441,7 +475,7 @@ function renderCastListHtml(castList, scope = 'detail') {
     const name = typeof c === 'string' ? c : c.name;
     const role = typeof c === 'string' ? '' : c.role;
     const photo = typeof c === 'string' ? '' : c.photo;
-    const isEditing = ui.editingCastTarget && ui.editingCastTarget.scope === scope && ui.editingCastTarget.index === idx;
+    const isEditing = showControls && ui.editingCastTarget && ui.editingCastTarget.scope === scope && ui.editingCastTarget.index === idx;
 
     if (isEditing) {
       return `
@@ -469,10 +503,12 @@ function renderCastListHtml(castList, scope = 'detail') {
           <span class="cast-name">${esc(name)}</span>
           ${role ? `<span class="cast-role">${esc(role)}</span>` : ''}
         </div>
-        <div class="cast-item-actions">
-          <button type="button" class="meta-mini-btn" data-action="start-cast-edit" data-scope="${scope}" data-idx="${idx}" title="Edit cast member">Edit</button>
-          <button type="button" class="meta-mini-btn danger" data-action="remove-cast-member" data-scope="${scope}" data-idx="${idx}" title="Remove cast member">✕</button>
-        </div>
+        ${showControls ? `
+          <div class="cast-item-actions">
+            <button type="button" class="meta-mini-btn" data-action="start-cast-edit" data-scope="${scope}" data-idx="${idx}" title="Edit cast member">Edit</button>
+            <button type="button" class="meta-mini-btn danger" data-action="remove-cast-member" data-scope="${scope}" data-idx="${idx}" title="Remove cast member">✕</button>
+          </div>
+        ` : ''}
       </div>
     `;
   }).join('');
@@ -508,13 +544,126 @@ function renderOttIconsHtml(ottIds) {
   `).join('');
 }
 
+function renderFranchiseModalHtml(franchise) {
+  const entries = franchise.franchiseEntries || [];
+  const ratio = franchise.aspectRatio || '2/3';
+  const editOn = ui.detailEditMode;
+  const movieCount = entries.filter(e => e.entryType !== 'Show').length;
+  const showCount = entries.filter(e => e.entryType === 'Show').length;
+  const countSummary = [
+    movieCount ? `${movieCount} ${movieCount === 1 ? 'Movie' : 'Movies'}` : '',
+    showCount ? `${showCount} ${showCount === 1 ? 'Show' : 'Shows'}` : ''
+  ].filter(Boolean).join(' · ') || '0 items';
+
+  return `
+    <div class="modal-backdrop" data-action="close-modal-backdrop">
+      <div class="modal-card wide" data-expand-view="franchise">
+        <div class="modal-header">
+          <h2 class="modal-title">${esc(franchise.title)} <span style="color:var(--text-dim);font-weight:400;font-size:13px;">· ${esc(countSummary)}</span></h2>
+          <button class="btn btn-sm" data-action="close-modal">✕ Close</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="detail-layout">
+            <div class="detail-poster-wrap" style="aspect-ratio:${esc(ratio)};">
+              ${franchise.posterUrl
+                ? `<img class="poster-img ${franchise.hdSharpen ? 'hd-sharpen' : ''} ${franchise.themeGrade ? 'theme-grade' : ''}" src="${esc(franchise.posterUrl)}" alt="${esc(franchise.title)}" style="${posterTransformStyle(franchise.posterCrop)}" />`
+                : `<div class="poster-fallback">${esc(franchise.title)}</div>`
+              }
+            </div>
+
+            <div>
+              <div class="section-label-row" style="margin-top:0;">
+                <div class="detail-section-label">Overview</div>
+                ${editOn ? `
+                  <div class="inline-meta-actions">
+                    <button type="button" class="meta-mini-btn" data-action="start-desc-edit" data-scope="detail">Edit</button>
+                    ${franchise.description ? `<button type="button" class="meta-mini-btn danger" data-action="remove-desc" data-scope="detail">Remove</button>` : ''}
+                  </div>
+                ` : ''}
+              </div>
+              ${renderDescriptionBlockHtml(franchise.description, 'detail')}
+
+              <div class="detail-section-label" style="margin-top:16px;">Movies &amp; Shows in Franchise (${entries.length})</div>
+              ${entries.length === 0
+                ? `<div class="empty-state" style="padding:22px 14px;font-size:13px;">No entries fetched yet. Click <strong>↻ Refresh from Web/API</strong> or <strong>Edit Details</strong> to add movies/shows.</div>`
+                : `<div class="franchise-entries-grid">
+                    ${entries.map(en => `
+                      <div class="franchise-entry-card" data-action="open-franchise-entry" data-entry-id="${esc(en.id)}">
+                        <div class="franchise-entry-poster">
+                          ${en.posterUrl
+                            ? `<img src="${esc(en.posterUrl)}" alt="${esc(en.title)}" loading="lazy" />`
+                            : `<div class="poster-fallback" style="font-size:11.5px;">${esc(en.title)}</div>`
+                          }
+                          <span class="franchise-entry-badge">${esc(en.entryType || 'Movie')}</span>
+                          ${editOn ? `<button type="button" class="franchise-entry-del" data-action="remove-franchise-entry" data-entry-id="${esc(en.id)}" title="Remove from franchise">✕</button>` : ''}
+                        </div>
+                        <div class="franchise-entry-info">
+                          <div class="franchise-entry-title" title="${esc(en.title)}">${esc(en.title)}</div>
+                          ${en.year ? `<div class="franchise-entry-year">${esc(en.year)}</div>` : ''}
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>`
+              }
+
+              ${editOn ? `
+                <div class="franchise-add-box">
+                  <label class="label">+ Add Movie or Show to ${esc(franchise.title)}</label>
+                  <div style="display:flex;gap:8px;">
+                    <input id="franchise-add-input" class="input" style="padding:7px 10px;font-size:13px;" placeholder="Search a movie or TV show (e.g. Harry Potter show)..." value="${esc(ui.franchiseSearchQuery)}" />
+                    <button type="button" class="btn btn-primary btn-sm" data-action="run-franchise-add-search">Search</button>
+                  </div>
+                  ${ui.franchiseSearchLoading ? `<div style="font-size:12px;color:var(--text-muted);margin-top:8px;">Searching...</div>` : ''}
+                  ${ui.franchiseSearchResults.length > 0 ? `
+                    <div style="margin-top:8px;max-height:210px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;background:var(--surface);">
+                      ${ui.franchiseSearchResults.map((r, i) => `
+                        <div class="search-result-item" style="padding:7px 10px;">
+                          ${r.posterUrl ? `<img class="search-thumb" style="width:32px;height:46px;" src="${esc(r.posterUrl)}" alt="" />` : `<div class="search-thumb-placeholder" style="width:32px;height:46px;">—</div>`}
+                          <div class="search-info">
+                            <div class="search-title" style="font-size:13px;">${esc(r.title)} ${r.year ? `<span style="color:var(--text-dim);">(${esc(r.year)})</span>` : ''}</div>
+                            <div class="search-sub"><span class="source-tag">${esc(r.sourceProvider)}</span><span>${esc(r.category)}</span></div>
+                          </div>
+                          <button type="button" class="btn btn-primary btn-sm" data-action="attach-franchise-entry" data-idx="${i}">+ Add</button>
+                        </div>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-danger btn-sm" data-action="confirm-delete-item" data-item-id="${esc(franchise.id)}">Remove</button>
+          <button class="btn btn-sm" data-action="refresh-detail-meta" data-item-id="${esc(franchise.id)}" ${ui.detailRefreshing ? 'disabled' : ''}>
+            ${ui.detailRefreshing ? 'Refreshing...' : '↻ Refresh from Web/API'}
+          </button>
+          <button class="btn btn-sm ${editOn ? 'btn-primary' : ''}" data-action="toggle-detail-edit">
+            ${editOn ? 'Done Editing' : 'Edit Details'}
+          </button>
+          <button class="btn btn-sm" data-action="edit-item" data-item-id="${esc(franchise.id)}">Crop / Poster</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderDetailModalHtml() {
-  const item = store.getItem(ui.detailItemId);
-  if (!item) return '';
-  const tab = store.getTab(item.tabId);
-  const tabType = tab?.type || item.mediaType || 'media';
+  const ctx = getActiveDetailRecord();
+  if (!ctx) return '';
+  const { record: item, parent, isChildEntry } = ctx;
+  const tab = store.getTab(parent.tabId);
+  const tabType = isChildEntry ? 'media' : (tab?.type || item.mediaType || 'media');
+
+  if (tabType === 'franchise') {
+    return renderFranchiseModalHtml(parent);
+  }
+
   const ratio = item.aspectRatio || defaultAspectRatioForItem(item);
   const isWide = ratio === '16/9';
+  const editOn = ui.detailEditMode;
 
   if (tabType === 'book') {
     const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(`${item.title} ${item.author || ''} book`.trim())}`;
@@ -550,10 +699,12 @@ function renderDetailModalHtml() {
 
                 <div class="section-label-row">
                   <div class="detail-section-label">Description</div>
-                  <div class="inline-meta-actions">
-                    <button type="button" class="meta-mini-btn" data-action="start-desc-edit" data-scope="detail">Edit</button>
-                    ${item.description ? `<button type="button" class="meta-mini-btn danger" data-action="remove-desc" data-scope="detail">Remove</button>` : ''}
-                  </div>
+                  ${editOn ? `
+                    <div class="inline-meta-actions">
+                      <button type="button" class="meta-mini-btn" data-action="start-desc-edit" data-scope="detail">Edit</button>
+                      ${item.description ? `<button type="button" class="meta-mini-btn danger" data-action="remove-desc" data-scope="detail">Remove</button>` : ''}
+                    </div>
+                  ` : ''}
                 </div>
                 ${renderDescriptionBlockHtml(item.description, 'detail')}
 
@@ -566,6 +717,7 @@ function renderDetailModalHtml() {
           </div>
           <div class="modal-footer">
             <button class="btn btn-danger btn-sm" data-action="confirm-delete-item" data-item-id="${esc(item.id)}">Remove</button>
+            <button class="btn btn-sm ${editOn ? 'btn-primary' : ''}" data-action="toggle-detail-edit">${editOn ? 'Done Editing' : 'Edit Details'}</button>
             <button class="btn btn-sm" data-action="edit-item" data-item-id="${esc(item.id)}">Crop / Cover</button>
           </div>
         </div>
@@ -573,7 +725,7 @@ function renderDetailModalHtml() {
     `;
   }
 
-  // Movies / Shows / Documentaries / Comics expanded view
+  // Movies / Shows / Documentaries / Comics (and Franchise child entry) expanded view
   const hasDirectYt = Boolean(item.isYouTube && item.sourceUrl);
   const trailerHref = hasDirectYt
     ? item.sourceUrl
@@ -586,7 +738,10 @@ function renderDetailModalHtml() {
     <div class="modal-backdrop" data-action="close-modal-backdrop">
       <div class="modal-card wide" data-expand-view="media">
         <div class="modal-header">
-          <h2 class="modal-title">${esc(item.title)} ${item.year ? `<span style="color:var(--text-dim);font-weight:400;">(${esc(item.year)})</span>` : ''}</h2>
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            ${isChildEntry ? `<button class="btn btn-sm" data-action="back-to-franchise">← ${esc(parent.title)}</button>` : ''}
+            <h2 class="modal-title">${esc(item.title)} ${item.year ? `<span style="color:var(--text-dim);font-weight:400;">(${esc(item.year)})</span>` : ''}</h2>
+          </div>
           <button class="btn btn-sm" data-action="close-modal">✕ Close</button>
         </div>
         <div class="modal-body">
@@ -601,10 +756,12 @@ function renderDetailModalHtml() {
             <div>
               <div class="section-label-row" style="margin-top:0;">
                 <div class="detail-section-label">Description</div>
-                <div class="inline-meta-actions">
-                  <button type="button" class="meta-mini-btn" data-action="start-desc-edit" data-scope="detail">Edit</button>
-                  ${item.description ? `<button type="button" class="meta-mini-btn danger" data-action="remove-desc" data-scope="detail">Remove</button>` : ''}
-                </div>
+                ${editOn ? `
+                  <div class="inline-meta-actions">
+                    <button type="button" class="meta-mini-btn" data-action="start-desc-edit" data-scope="detail">Edit</button>
+                    ${item.description ? `<button type="button" class="meta-mini-btn danger" data-action="remove-desc" data-scope="detail">Remove</button>` : ''}
+                  </div>
+                ` : ''}
               </div>
               ${renderDescriptionBlockHtml(item.description, 'detail')}
 
@@ -633,12 +790,14 @@ function renderDetailModalHtml() {
 
               <div class="section-label-row">
                 <div class="detail-section-label">Cast</div>
-                <div class="inline-meta-actions">
-                  ${(item.cast || []).length ? `<button type="button" class="meta-mini-btn danger" data-action="clear-all-cast" data-scope="detail">Remove All</button>` : ''}
-                </div>
+                ${editOn && (item.cast || []).length ? `
+                  <div class="inline-meta-actions">
+                    <button type="button" class="meta-mini-btn danger" data-action="clear-all-cast" data-scope="detail">Remove All</button>
+                  </div>
+                ` : ''}
               </div>
               <div class="cast-column">
-                ${renderCastListHtml(item.cast, 'detail')}
+                ${renderCastListHtml(item.cast, 'detail', editOn)}
               </div>
 
               <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;">
@@ -649,11 +808,14 @@ function renderDetailModalHtml() {
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-danger btn-sm" data-action="confirm-delete-item" data-item-id="${esc(item.id)}">Remove</button>
-          <button class="btn btn-sm" data-action="refresh-detail-meta" data-item-id="${esc(item.id)}" ${ui.detailRefreshing ? 'disabled' : ''}>
+          ${!isChildEntry ? `<button class="btn btn-danger btn-sm" data-action="confirm-delete-item" data-item-id="${esc(item.id)}">Remove</button>` : ''}
+          <button class="btn btn-sm" data-action="refresh-detail-meta" data-item-id="${esc(parent.id)}" ${ui.detailRefreshing ? 'disabled' : ''}>
             ${ui.detailRefreshing ? 'Refreshing...' : '↻ Refresh from Web/API'}
           </button>
-          <button class="btn btn-sm" data-action="edit-item" data-item-id="${esc(item.id)}">Crop / Poster</button>
+          <button class="btn btn-sm ${editOn ? 'btn-primary' : ''}" data-action="toggle-detail-edit">
+            ${editOn ? 'Done Editing' : 'Edit Details'}
+          </button>
+          ${!isChildEntry ? `<button class="btn btn-sm" data-action="edit-item" data-item-id="${esc(item.id)}">Crop / Poster</button>` : ''}
         </div>
       </div>
     </div>
@@ -704,8 +866,10 @@ async function openAddEditorFromResult(rawResult, forcedTabId = null) {
     sourceProvider: rawResult.sourceProvider || 'Manual',
     tmdbId: rawResult.tmdbId || null,
     tmdbType: rawResult.tmdbType || null,
+    tmdbCollectionId: rawResult.tmdbCollectionId || null,
     tvmazeId: rawResult.tvmazeId || null,
     imdbId: rawResult.imdbId || null,
+    franchiseEntries: Array.isArray(rawResult.franchiseEntries) ? [...rawResult.franchiseEntries] : [],
     posterUrl: upgradePosterUrlToHD(rawResult.posterUrl || ''),
     posterCandidates: (rawResult.posterCandidates || []).map(upgradePosterUrlToHD).filter(Boolean),
     aspectRatio: defaultRatio,
@@ -731,6 +895,8 @@ async function openAddEditorFromResult(rawResult, forcedTabId = null) {
           ui.editorDraft.tmdbId = enriched.tmdbId;
           ui.editorDraft.tmdbType = enriched.tmdbType;
         }
+        if (enriched.tmdbCollectionId) ui.editorDraft.tmdbCollectionId = enriched.tmdbCollectionId;
+        if (enriched.franchiseEntries?.length) ui.editorDraft.franchiseEntries = enriched.franchiseEntries;
       }
     } finally {
       ui.editorEnriching = false;
@@ -899,23 +1065,18 @@ function renderEditorModalHtml() {
                 </div>
                 <div class="section-label-row" style="margin-top:6px;">
                   <div class="detail-section-label">Description</div>
-                  <div class="inline-meta-actions">
-                    <button type="button" class="meta-mini-btn" data-action="start-desc-edit" data-scope="editor">Edit</button>
-                    ${d.description ? `<button type="button" class="meta-mini-btn danger" data-action="remove-desc" data-scope="editor">Remove</button>` : ''}
-                  </div>
+
                 </div>
                 ${renderDescriptionBlockHtml(d.description, 'editor')}
               ` : `
                 <div class="meta-pill-row" style="margin-bottom:8px;">
-                  <span class="meta-pill">Language: ${esc(d.originalLanguage || 'Detecting...')}</span>
+                  ${d.franchiseEntries?.length ? `<span class="meta-pill">${d.franchiseEntries.length} Movies / Shows in Franchise</span>` : ''}
+                  <span class="meta-pill">Language: ${esc(d.originalLanguage || (d.mediaType === 'franchise' ? 'Franchise' : 'Detecting...'))}</span>
                   ${(d.genres || []).map(g => `<span class="meta-pill">${esc(g)}</span>`).join('')}
                 </div>
                 <div class="section-label-row" style="margin-top:6px;">
                   <div class="detail-section-label">Description</div>
-                  <div class="inline-meta-actions">
-                    <button type="button" class="meta-mini-btn" data-action="start-desc-edit" data-scope="editor">Edit</button>
-                    ${d.description ? `<button type="button" class="meta-mini-btn danger" data-action="remove-desc" data-scope="editor">Remove</button>` : ''}
-                  </div>
+
                 </div>
                 ${renderDescriptionBlockHtml(d.description, 'editor')}
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
@@ -924,12 +1085,10 @@ function renderEditorModalHtml() {
                 </div>
                 <div class="section-label-row" style="margin-top:6px;">
                   <div class="detail-section-label">Cast (${(d.cast || []).length})</div>
-                  <div class="inline-meta-actions">
-                    ${(d.cast || []).length ? `<button type="button" class="meta-mini-btn danger" data-action="clear-all-cast" data-scope="editor">Remove All</button>` : ''}
-                  </div>
+
                 </div>
                 <div class="cast-column" style="max-height:160px;">
-                  ${renderCastListHtml(d.cast, 'editor')}
+                  ${renderCastListHtml(d.cast, 'editor', false)}
                 </div>
               `}
             </div>
@@ -1165,6 +1324,7 @@ function renderSettingsModalHtml() {
             <select id="new-tab-type" class="select">
               <option value="media">Poster + Auto-Extracted Details (Movies/Shows/Docs)</option>
               <option value="book">Book Cover + Book Details</option>
+              <option value="franchise">Franchise Collection (Grouped Movies &amp; Shows)</option>
               <option value="comic">Comic Poster + YouTube Support</option>
               <option value="text">Text-Only Blocks (Intellect / Links)</option>
             </select>
@@ -1416,6 +1576,8 @@ function closeModal() {
   ui.editorDraft = null;
   ui.editorEditingId = null;
   ui.detailItemId = null;
+  ui.detailEntryId = null;
+  ui.detailEditMode = false;
   ui.editingDescTarget = null;
   ui.editingCastTarget = null;
   ui.confirmPayload = null;
@@ -1546,22 +1708,136 @@ document.addEventListener('click', async (e) => {
     case 'edit-item':
       openEditModalForExisting(target.dataset.itemId);
       break;
+    case 'toggle-detail-edit':
+      ui.detailEditMode = !ui.detailEditMode;
+      ui.editingDescTarget = null;
+      ui.editingCastTarget = null;
+      renderModal();
+      break;
+    case 'back-to-franchise':
+      ui.detailEntryId = null;
+      ui.detailEditMode = false;
+      ui.editingDescTarget = null;
+      ui.editingCastTarget = null;
+      renderModal();
+      break;
+    case 'open-franchise-entry': {
+      // Ignore if clicking the delete X inside the card
+      if (e.target.closest('[data-action="remove-franchise-entry"]')) break;
+      const entryId = target.dataset.entryId;
+      const parent = store.getItem(ui.detailItemId);
+      const entry = parent?.franchiseEntries?.find(en => en.id === entryId);
+      if (!entry) break;
+      ui.detailEntryId = entryId;
+      ui.detailEditMode = false;
+      ui.editingDescTarget = null;
+      ui.editingCastTarget = null;
+      renderModal();
+
+      // Auto-enrich child entry (cast photos, OTT, genres, original language) on first open if missing
+      if (!entry.cast?.length || !entry.genres?.length || !entry.originalLanguage) {
+        ui.detailRefreshing = true;
+        renderModal();
+        const { settings } = store.getState();
+        const enriched = await enrichItemDetails(entry, { apis: settings.apis, region: settings.region });
+        updateActiveDetailRecord({
+          description: enriched.description || entry.description,
+          genres: enriched.genres?.length ? enriched.genres : entry.genres,
+          originalLanguage: enriched.originalLanguage || entry.originalLanguage,
+          cast: enriched.cast?.length ? enriched.cast : entry.cast,
+          ottPlatforms: enriched.ottPlatforms?.length ? enriched.ottPlatforms : entry.ottPlatforms,
+          tmdbId: enriched.tmdbId || entry.tmdbId,
+          tmdbType: enriched.tmdbType || entry.tmdbType
+        });
+        ui.detailRefreshing = false;
+        if (ui.modal === 'detail' && ui.detailEntryId === entryId) renderModal();
+      }
+      break;
+    }
+    case 'remove-franchise-entry': {
+      e.stopPropagation();
+      const entryId = target.dataset.entryId;
+      const parent = store.getItem(ui.detailItemId);
+      if (!parent) break;
+      store.updateItem(parent.id, {
+        franchiseEntries: (parent.franchiseEntries || []).filter(en => en.id !== entryId)
+      });
+      renderModal();
+      showToast('Removed from franchise');
+      break;
+    }
+    case 'run-franchise-add-search': {
+      const q = (document.getElementById('franchise-add-input')?.value || '').trim();
+      if (!q) break;
+      ui.franchiseSearchQuery = q;
+      ui.franchiseSearchLoading = true;
+      renderModal();
+      const { settings } = store.getState();
+      try {
+        const { results } = await runParallelSearch(q, { filter: 'media', apis: settings.apis, region: settings.region });
+        ui.franchiseSearchResults = results.filter(r => r.mediaType !== 'franchise').slice(0, 10);
+      } finally {
+        ui.franchiseSearchLoading = false;
+        if (ui.modal === 'detail') renderModal();
+      }
+      break;
+    }
+    case 'attach-franchise-entry': {
+      const idx = Number(target.dataset.idx);
+      const picked = ui.franchiseSearchResults[idx];
+      const parent = store.getItem(ui.detailItemId);
+      if (!picked || !parent) break;
+      const newEntry = {
+        id: `fe_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        title: picked.title,
+        year: picked.year || '',
+        entryType: /show|series|tv/i.test(picked.category || '') ? 'Show' : 'Movie',
+        posterUrl: upgradePosterUrlToHD(picked.posterUrl || ''),
+        description: picked.description || '',
+        genres: picked.genres || [],
+        originalLanguage: picked.originalLanguage || '',
+        cast: picked.cast || [],
+        ottPlatforms: picked.ottPlatforms || [],
+        tmdbId: picked.tmdbId || null,
+        tmdbType: picked.tmdbType || (/show|series|tv/i.test(picked.category || '') ? 'tv' : 'movie'),
+        tvmazeId: picked.tvmazeId || null,
+        sourceUrl: picked.sourceUrl || '',
+        isYouTube: Boolean(picked.isYouTube),
+        isPlaylist: Boolean(picked.isPlaylist),
+        aspectRatio: picked.isYouTube ? '16/9' : '2/3',
+        posterCrop: { zoom: 100, x: 50, y: 50 }
+      };
+      store.updateItem(parent.id, {
+        franchiseEntries: [...(parent.franchiseEntries || []), newEntry]
+      });
+      ui.franchiseSearchQuery = '';
+      ui.franchiseSearchResults = [];
+      renderModal();
+      showToast(`Added "${picked.title}" to ${parent.title}`);
+      break;
+    }
     case 'refresh-detail-meta': {
-      const item = store.getItem(target.dataset.itemId);
-      if (!item) break;
+      const ctx = getActiveDetailRecord();
+      if (!ctx) break;
+      const rec = ctx.record;
       ui.detailRefreshing = true;
       renderModal();
       const { settings } = store.getState();
-      const enriched = await enrichItemDetails(item, { apis: settings.apis, region: settings.region });
-      store.updateItem(item.id, {
-        description: enriched.description || item.description,
-        genres: enriched.genres?.length ? enriched.genres : item.genres,
-        originalLanguage: enriched.originalLanguage || item.originalLanguage,
-        cast: enriched.cast?.length ? enriched.cast : item.cast,
-        ottPlatforms: enriched.ottPlatforms?.length ? enriched.ottPlatforms : item.ottPlatforms,
-        tmdbId: enriched.tmdbId || item.tmdbId,
-        tmdbType: enriched.tmdbType || item.tmdbType
-      });
+      const enriched = await enrichItemDetails(rec, { apis: settings.apis, region: settings.region });
+      const patch = {
+        description: enriched.description || rec.description,
+        genres: enriched.genres?.length ? enriched.genres : rec.genres,
+        originalLanguage: enriched.originalLanguage || rec.originalLanguage,
+        cast: enriched.cast?.length ? enriched.cast : rec.cast,
+        ottPlatforms: enriched.ottPlatforms?.length ? enriched.ottPlatforms : rec.ottPlatforms,
+        tmdbId: enriched.tmdbId || rec.tmdbId,
+        tmdbType: enriched.tmdbType || rec.tmdbType
+      };
+      if (!ctx.isChildEntry && enriched.franchiseEntries?.length) {
+        patch.franchiseEntries = enriched.franchiseEntries;
+        if (enriched.tmdbCollectionId) patch.tmdbCollectionId = enriched.tmdbCollectionId;
+      }
+      updateActiveDetailRecord(patch);
       ui.detailRefreshing = false;
       if (ui.modal === 'detail') renderModal();
       showToast('Metadata refreshed from web/API');
@@ -1637,7 +1913,7 @@ document.addEventListener('click', async (e) => {
       if (scope === 'editor' && ui.editorDraft) {
         ui.editorDraft.description = nextDesc;
       } else if (scope === 'detail' && ui.detailItemId) {
-        store.updateItem(ui.detailItemId, { description: nextDesc });
+        updateActiveDetailRecord({ description: nextDesc });
       }
       ui.editingDescTarget = null;
       renderModal();
@@ -1650,7 +1926,7 @@ document.addEventListener('click', async (e) => {
         syncEditorInputsToDraft();
         ui.editorDraft.description = '';
       } else if (scope === 'detail' && ui.detailItemId) {
-        store.updateItem(ui.detailItemId, { description: '' });
+        updateActiveDetailRecord({ description: '' });
       }
       ui.editingDescTarget = null;
       renderModal();
@@ -1683,12 +1959,12 @@ document.addEventListener('click', async (e) => {
         const list = [...(ui.editorDraft.cast || [])];
         list[idx] = updatedEntry;
         ui.editorDraft.cast = list;
-      } else if (scope === 'detail' && ui.detailItemId) {
-        const item = store.getItem(ui.detailItemId);
-        if (item) {
-          const list = [...(item.cast || [])];
+      } else if (scope === 'detail') {
+        const ctx = getActiveDetailRecord();
+        if (ctx) {
+          const list = [...(ctx.record.cast || [])];
           list[idx] = updatedEntry;
-          store.updateItem(item.id, { cast: list });
+          updateActiveDetailRecord({ cast: list });
         }
       }
       ui.editingCastTarget = null;
@@ -1702,10 +1978,10 @@ document.addEventListener('click', async (e) => {
       if (scope === 'editor' && ui.editorDraft) {
         syncEditorInputsToDraft();
         ui.editorDraft.cast = (ui.editorDraft.cast || []).filter((_, i) => i !== idx);
-      } else if (scope === 'detail' && ui.detailItemId) {
-        const item = store.getItem(ui.detailItemId);
-        if (item) {
-          store.updateItem(item.id, { cast: (item.cast || []).filter((_, i) => i !== idx) });
+      } else if (scope === 'detail') {
+        const ctx = getActiveDetailRecord();
+        if (ctx) {
+          updateActiveDetailRecord({ cast: (ctx.record.cast || []).filter((_, i) => i !== idx) });
         }
       }
       ui.editingCastTarget = null;
@@ -1718,7 +1994,7 @@ document.addEventListener('click', async (e) => {
         syncEditorInputsToDraft();
         ui.editorDraft.cast = [];
       } else if (scope === 'detail' && ui.detailItemId) {
-        store.updateItem(ui.detailItemId, { cast: [] });
+        updateActiveDetailRecord({ cast: [] });
       }
       ui.editingCastTarget = null;
       renderModal();

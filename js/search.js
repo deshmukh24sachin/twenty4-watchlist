@@ -38,10 +38,14 @@ function stripHtml(html) {
 // ==========================================================================
 export function detectDirectUrl(input) {
   const trimmed = String(input || '').trim();
-  if (!/^https?:\/\/\S+/i.test(trimmed)) return null;
+  const urlMatch = trimmed.match(/https?:\/\/\S+/i);
+  if (!urlMatch) return null;
+
+  const rawUrl = urlMatch[0];
+  const surroundingText = trimmed.replace(rawUrl, '').replace(/[\-|—:]+$/g, '').trim();
 
   try {
-    const u = new URL(trimmed);
+    const u = new URL(rawUrl);
     const host = u.hostname.replace(/^www\./, '').toLowerCase();
     const isYouTube =
       host === 'youtube.com' ||
@@ -64,7 +68,43 @@ export function detectDirectUrl(input) {
         onlyPlaylist: isPlaylist,
         videoId: videoId || '',
         listId: listId || '',
-        url: trimmed,
+        url: rawUrl,
+        host
+      };
+    }
+
+    // Extract searchable title from Google Search / Share, Wikipedia, Letterboxd, TMDB, Goodreads URLs
+    let extractedQuery = '';
+    const isGoogleHost = /(^|\.)google\.[a-z.]+$/i.test(host) || host === 'share.google' || host === 'g.co';
+    if (isGoogleHost) {
+      const qParam = u.searchParams.get('q') || u.searchParams.get('query');
+      if (qParam) {
+        extractedQuery = qParam.replace(/\+/g, ' ').trim();
+      } else if (surroundingText) {
+        extractedQuery = surroundingText;
+      }
+    } else if (host.endsWith('wikipedia.org') && u.pathname.startsWith('/wiki/')) {
+      extractedQuery = decodeURIComponent(u.pathname.slice(6)).replace(/_/g, ' ').replace(/\s*\([^)]*\)\s*$/, '').trim();
+    } else if (host === 'letterboxd.com' && u.pathname.startsWith('/film/')) {
+      extractedQuery = decodeURIComponent(u.pathname.split('/')[2] || '').replace(/-/g, ' ').trim();
+    } else if (host === 'themoviedb.org' && /^\/(movie|tv)\//.test(u.pathname)) {
+      const slug = u.pathname.split('/')[2] || '';
+      extractedQuery = decodeURIComponent(slug.replace(/^\d+-?/, '')).replace(/-/g, ' ').trim();
+    } else if (host === 'goodreads.com' && u.pathname.includes('/book/show/')) {
+      const slug = u.pathname.split('/book/show/')[1] || '';
+      extractedQuery = decodeURIComponent(slug.replace(/^\d+[.-]?/, '')).replace(/[-_]+/g, ' ').trim();
+    } else if (surroundingText && surroundingText.length >= 2) {
+      extractedQuery = surroundingText;
+    }
+
+    if (extractedQuery) {
+      return {
+        isUrl: true,
+        isYouTube: false,
+        isPlaylist: false,
+        isSearchableShareUrl: true,
+        extractedQuery,
+        url: rawUrl,
         host
       };
     }
@@ -73,7 +113,7 @@ export function detectDirectUrl(input) {
       isUrl: true,
       isYouTube: false,
       isPlaylist: false,
-      url: trimmed,
+      url: rawUrl,
       host
     };
   } catch {
@@ -183,6 +223,69 @@ async function searchTMDB(q, apis, region, signal) {
         cast: [],
         ottPlatforms: [],
         region
+      };
+    });
+}
+
+async function searchTMDBCollections(q, apis, signal) {
+  if (!apis.tmdbKey) return [];
+  const data = await fetchJsonWithTimeout(
+    `https://api.themoviedb.org/3/search/collection?api_key=${encodeURIComponent(apis.tmdbKey)}&query=${encodeURIComponent(q)}&include_adult=false`,
+    signal
+  );
+  return (data.results || []).slice(0, 5).map(c => {
+    const poster = c.poster_path ? `https://image.tmdb.org/t/p/w780${c.poster_path}` : '';
+    const cleanName = String(c.name || 'Untitled Collection').replace(/\s+Collection$/i, '').trim();
+    return {
+      id: `tmdb_col_${c.id}`,
+      tmdbCollectionId: c.id,
+      title: cleanName,
+      year: '',
+      category: 'Franchise Collection',
+      mediaType: 'franchise',
+      suggestedTabId: 'franchise',
+      sourceProvider: 'TMDB Collection',
+      posterUrl: poster,
+      posterCandidates: poster ? [poster] : [],
+      aspectRatio: '2/3',
+      description: c.overview || '',
+      genres: ['Franchise'],
+      originalLanguage: '',
+      cast: [],
+      ottPlatforms: [],
+      franchiseEntries: []
+    };
+  });
+}
+
+async function searchWikipediaFranchises(q, signal) {
+  const url = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(`"${q}" ("film series" OR "franchise" OR "trilogy")`)}&gsrlimit=3&prop=pageimages|extracts&piprop=thumbnail&pithumbsize=500&exintro=1&explaintext=1&exsentences=3&format=json&origin=*`;
+  const data = await fetchJsonWithTimeout(url, signal);
+  const pages = Object.values(data.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+  return pages
+    .filter(p => /film series|franchise|trilogy|cinematic universe|series of films/i.test(`${p.title} ${p.extract || ''}`))
+    .slice(0, 2)
+    .map(p => {
+      const cleanName = p.title.replace(/\s*\([^)]*\)\s*$/, '').trim();
+      const poster = p.thumbnail?.source || '';
+      return {
+        id: `wiki_fr_${p.pageid}`,
+        wikiTitle: p.title,
+        title: cleanName,
+        year: '',
+        category: 'Franchise Collection',
+        mediaType: 'franchise',
+        suggestedTabId: 'franchise',
+        sourceProvider: 'Franchise · Wiki',
+        posterUrl: poster,
+        posterCandidates: poster ? [poster] : [],
+        aspectRatio: '2/3',
+        description: p.extract || '',
+        genres: ['Franchise'],
+        originalLanguage: '',
+        cast: [],
+        ottPlatforms: [],
+        franchiseEntries: []
       };
     });
 }
@@ -443,13 +546,19 @@ export async function runParallelSearch(query, { filter = 'all', apis = {}, regi
   const trimmed = String(query || '').trim();
   if (!trimmed) return { results: [], stats: [] };
 
+  let searchTerm = trimmed;
   const urlInfo = detectDirectUrl(trimmed);
   if (urlInfo) {
-    const urlItem = await resolveUrlResult(urlInfo, signal);
-    return {
-      results: [urlItem],
-      stats: [{ engine: urlInfo.isYouTube ? 'YouTube' : 'Direct URL', ok: true, count: 1 }]
-    };
+    if (urlInfo.isSearchableShareUrl && urlInfo.extractedQuery) {
+      // Google Search / Wikipedia / Letterboxd / TMDB / Goodreads link -> search all engines using extracted title!
+      searchTerm = urlInfo.extractedQuery;
+    } else {
+      const urlItem = await resolveUrlResult(urlInfo, signal);
+      return {
+        results: [urlItem],
+        stats: [{ engine: urlInfo.isYouTube ? 'YouTube' : 'Direct URL', ok: true, count: 1 }]
+      };
+    }
   }
 
   const tasks = [];
@@ -463,35 +572,39 @@ export async function runParallelSearch(query, { filter = 'all', apis = {}, regi
   };
 
   if (filter === 'all' || filter === 'media') {
-    if (apis.tmdbKey) addTask('TMDB', () => searchTMDB(trimmed, apis, region, signal));
-    if (apis.omdbKey) addTask('OMDb', () => searchOMDb(trimmed, apis, signal));
-    addTask('iTunes Film', () => searchITunes(trimmed, 'movie', 'Movie', 'media', signal));
-    addTask('TVMaze', () => searchTVMaze(trimmed, signal));
-    addTask('Jikan Anime', () => searchJikan(trimmed, 'anime', signal));
+    if (apis.tmdbKey) {
+      addTask('TMDB', () => searchTMDB(searchTerm, apis, region, signal));
+      addTask('TMDB Collections', () => searchTMDBCollections(searchTerm, apis, signal));
+    }
+    addTask('Franchise Wiki', () => searchWikipediaFranchises(searchTerm, signal));
+    if (apis.omdbKey) addTask('OMDb', () => searchOMDb(searchTerm, apis, signal));
+    addTask('iTunes Film', () => searchITunes(searchTerm, 'movie', 'Movie', 'media', signal));
+    addTask('TVMaze', () => searchTVMaze(searchTerm, signal));
+    addTask('Jikan Anime', () => searchJikan(searchTerm, 'anime', signal));
   }
 
   if (filter === 'all' || filter === 'books') {
-    addTask('Google Books', () => searchGoogleBooks(trimmed, apis, signal));
-    addTask('Open Library', () => searchOpenLibrary(trimmed, signal));
+    addTask('Google Books', () => searchGoogleBooks(searchTerm, apis, signal));
+    addTask('Open Library', () => searchOpenLibrary(searchTerm, signal));
   }
 
   if (filter === 'all' || filter === 'comics') {
-    addTask('Jikan Manga', () => searchJikan(trimmed, 'manga', signal));
+    addTask('Jikan Manga', () => searchJikan(searchTerm, 'manga', signal));
   }
 
   if (filter === 'all' || filter === 'music') {
-    addTask('iTunes Music', () => searchITunes(trimmed, 'music', 'Music', 'media', signal));
+    addTask('iTunes Music', () => searchITunes(searchTerm, 'music', 'Music', 'media', signal));
   }
 
-  addTask('Wikipedia', () => searchWikipedia(trimmed, signal));
+  addTask('Wikipedia', () => searchWikipedia(searchTerm, signal));
   if (apis.googleCseKey && apis.googleCseCx) {
-    addTask('Google CSE', () => searchGoogleCSE(trimmed, apis, signal));
+    addTask('Google CSE', () => searchGoogleCSE(searchTerm, apis, signal));
   }
 
   const settled = await Promise.all(tasks);
   const stats = settled.map(s => ({ engine: s.name, ok: s.ok, count: s.items.length, ms: s.ms }));
 
-  const qLower = trimmed.toLowerCase();
+  const qLower = searchTerm.toLowerCase();
   const seen = new Map();
 
   for (const bucket of settled) {
@@ -525,7 +638,7 @@ export async function runParallelSearch(query, { filter = 'all', apis = {}, regi
     if (t === qLower) score += 100;
     else if (t.startsWith(qLower)) score += 60;
     else if (t.includes(qLower)) score += 35;
-    if (item.sourceProvider === 'TMDB') score += 20;
+    if (item.sourceProvider === 'TMDB' || item.sourceProvider === 'TMDB Collection') score += 22;
     if (item.posterUrl) score += 15;
     if (item.description) score += 10;
     return { item, score };
@@ -647,13 +760,145 @@ async function enrichFromWikidata(title, year) {
 // ==========================================================================
 // 5. Full Automatic Metadata Extractor (TMDB -> TVMaze -> OMDb -> Wikidata)
 // ==========================================================================
+async function enrichFranchiseEntries(item, { apis = {}, region = 'IN' } = {}) {
+  const entries = [];
+  const seenKeys = new Set();
+  const baseTitle = String(item.title || '').replace(/\s+Collection$/i, '').trim();
+
+  const pushEntry = (entry) => {
+    const key = `${String(entry.title || '').toLowerCase().replace(/[^a-z0-9]/g, '')}_${entry.entryType || 'Movie'}`;
+    if (!entry.title || seenKeys.has(key)) return;
+    seenKeys.add(key);
+    entries.push({
+      id: entry.id || `fe_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      title: entry.title,
+      year: entry.year || '',
+      entryType: entry.entryType || 'Movie',
+      posterUrl: entry.posterUrl || '',
+      description: entry.description || '',
+      genres: Array.isArray(entry.genres) ? entry.genres : [],
+      originalLanguage: entry.originalLanguage || '',
+      cast: Array.isArray(entry.cast) ? entry.cast : [],
+      ottPlatforms: Array.isArray(entry.ottPlatforms) ? entry.ottPlatforms : [],
+      tmdbId: entry.tmdbId || null,
+      tmdbType: entry.tmdbType || (entry.entryType === 'Show' ? 'tv' : 'movie'),
+      tvmazeId: entry.tvmazeId || null,
+      sourceUrl: entry.sourceUrl || '',
+      isYouTube: Boolean(entry.isYouTube),
+      isPlaylist: Boolean(entry.isPlaylist),
+      aspectRatio: '2/3',
+      posterCrop: { zoom: 100, x: 50, y: 50 }
+    });
+  };
+
+  let overview = item.description || '';
+  let colId = item.tmdbCollectionId || null;
+
+  // If TMDB key exists, resolve collection ID if needed and pull every movie + matching TV shows
+  if (apis.tmdbKey) {
+    if (!colId && baseTitle) {
+      try {
+        const cSearch = await fetchJsonWithTimeout(
+          `https://api.themoviedb.org/3/search/collection?api_key=${encodeURIComponent(apis.tmdbKey)}&query=${encodeURIComponent(baseTitle)}`,
+          null,
+          4500
+        );
+        if (cSearch.results?.[0]?.id) colId = cSearch.results[0].id;
+      } catch {}
+    }
+
+    if (colId) {
+      try {
+        const colData = await fetchJsonWithTimeout(
+          `https://api.themoviedb.org/3/collection/${colId}?api_key=${encodeURIComponent(apis.tmdbKey)}`,
+          null,
+          5000
+        );
+        if (colData.overview && !overview) overview = colData.overview;
+        const parts = (colData.parts || []).slice().sort((a, b) =>
+          (a.release_date || '9999').localeCompare(b.release_date || '9999')
+        );
+        parts.forEach(m => {
+          pushEntry({
+            id: `tmdb_m_${m.id}`,
+            title: m.title || m.original_title,
+            year: (m.release_date || '').slice(0, 4),
+            entryType: 'Movie',
+            posterUrl: m.poster_path ? `https://image.tmdb.org/t/p/w780${m.poster_path}` : '',
+            description: m.overview || '',
+            originalLanguage: formatLanguage(m.original_language),
+            tmdbId: m.id,
+            tmdbType: 'movie'
+          });
+        });
+      } catch {}
+    }
+
+    // Also pull matching TV shows in the same franchise (e.g. Harry Potter TV series)
+    if (baseTitle) {
+      try {
+        const tvData = await fetchJsonWithTimeout(
+          `https://api.themoviedb.org/3/search/tv?api_key=${encodeURIComponent(apis.tmdbKey)}&query=${encodeURIComponent(baseTitle)}&include_adult=false`,
+          null,
+          4500
+        );
+        const lowerBase = baseTitle.toLowerCase();
+        (tvData.results || [])
+          .filter(tv => (tv.name || '').toLowerCase().includes(lowerBase))
+          .slice(0, 4)
+          .forEach(tv => {
+            pushEntry({
+              id: `tmdb_tv_${tv.id}`,
+              title: tv.name,
+              year: (tv.first_air_date || '').slice(0, 4),
+              entryType: 'Show',
+              posterUrl: tv.poster_path ? `https://image.tmdb.org/t/p/w780${tv.poster_path}` : '',
+              description: tv.overview || '',
+              originalLanguage: formatLanguage(tv.original_language),
+              tmdbId: tv.id,
+              tmdbType: 'tv'
+            });
+          });
+      } catch {}
+    }
+  }
+
+  // Keyless fallback (iTunes Movies + TVMaze Shows matching franchise title) if no TMDB entries found
+  if (entries.length === 0 && baseTitle) {
+    const lowerBase = baseTitle.toLowerCase();
+    const [itMovies, tvShows] = await Promise.all([
+      searchITunes(baseTitle, 'movie', 'Movie', 'media', null).catch(() => []),
+      searchTVMaze(baseTitle, null).catch(() => [])
+    ]);
+    itMovies
+      .filter(m => m.title.toLowerCase().includes(lowerBase))
+      .sort((a, b) => (a.year || '9999').localeCompare(b.year || '9999'))
+      .forEach(m => pushEntry({ ...m, entryType: 'Movie' }));
+    tvShows
+      .filter(tv => tv.title.toLowerCase().includes(lowerBase))
+      .slice(0, 3)
+      .forEach(tv => pushEntry({ ...tv, entryType: 'Show', tvmazeId: tv.tvmazeId }));
+  }
+
+  return { entries, overview, tmdbCollectionId: colId };
+}
+
 export async function enrichItemDetails(item, { apis = {}, region = 'IN' } = {}) {
   const enriched = {
     ...item,
     cast: Array.isArray(item.cast) ? [...item.cast] : [],
     genres: Array.isArray(item.genres) ? [...item.genres] : [],
-    ottPlatforms: Array.isArray(item.ottPlatforms) ? [...item.ottPlatforms] : []
+    ottPlatforms: Array.isArray(item.ottPlatforms) ? [...item.ottPlatforms] : [],
+    franchiseEntries: Array.isArray(item.franchiseEntries) ? [...item.franchiseEntries] : []
   };
+
+  if (enriched.mediaType === 'franchise' || enriched.tmdbCollectionId) {
+    const { entries, overview, tmdbCollectionId } = await enrichFranchiseEntries(enriched, { apis, region });
+    if (entries.length) enriched.franchiseEntries = entries;
+    if (overview && !enriched.description) enriched.description = overview;
+    if (tmdbCollectionId) enriched.tmdbCollectionId = tmdbCollectionId;
+    return enriched;
+  }
 
   // Step A: If TMDB API key is configured, resolve tmdbId automatically even if item came from another engine
   if (apis.tmdbKey && !enriched.tmdbId && enriched.title && enriched.mediaType !== 'book') {
