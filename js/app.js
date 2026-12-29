@@ -164,6 +164,9 @@ const ui = {
   csvMatching: false,
   csvProgress: { done: 0, total: 0 },
   csvAbort: null,
+  bulkRefreshing: false,
+  bulkRefreshProgress: { done: 0, total: 0, currentTitle: '' },
+  bulkRefreshStop: false,
   searchQuery: '',
   searchFilter: 'all',
   searchResults: [],
@@ -2111,6 +2114,43 @@ function renderSettingsModalHtml() {
         </div>
         <button class="btn btn-primary btn-sm" data-action="save-apis">Save API Configuration</button>
       </div>
+
+      <div class="settings-card">
+        <label class="label">Bulk Metadata Refresh (All Saved Items &amp; Franchise Entries)</label>
+        <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 10px;">
+          Re-fetches posters (if missing), cast with photos, runtime, seasons/episodes, OTT icons, language, and descriptions across both <strong>finish</strong> and <strong>finished</strong> without overwriting your ratings or custom genres.
+        </p>
+        ${(() => {
+          const allItems = store.getState().items;
+          const totalTargets = allItems.reduce((acc, it) => {
+            if (it.mediaType === 'text' || it.isYouTube) return acc;
+            const childCount = Array.isArray(it.franchiseEntries) ? it.franchiseEntries.length : 0;
+            return acc + 1 + childCount;
+          }, 0);
+          const pct = ui.bulkRefreshProgress.total > 0
+            ? Math.round((ui.bulkRefreshProgress.done / ui.bulkRefreshProgress.total) * 100)
+            : 0;
+          return `
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              ${!ui.bulkRefreshing ? `
+                <button class="btn btn-primary btn-sm" data-action="refresh-all-items-api" ${totalTargets === 0 ? 'disabled' : ''}>
+                  ↻ Refresh All Items from API (${totalTargets})
+                </button>
+              ` : `
+                <button class="btn btn-danger btn-sm" data-action="stop-refresh-all-api">
+                  Stop Refresh (${ui.bulkRefreshProgress.done}/${ui.bulkRefreshProgress.total})
+                </button>
+              `}
+              ${ui.bulkRefreshing && ui.bulkRefreshProgress.currentTitle ? `
+                <span style="font-size:12px;color:var(--text-muted);">Updating: ${esc(ui.bulkRefreshProgress.currentTitle)}</span>
+              ` : ''}
+            </div>
+            ${ui.bulkRefreshing || ui.bulkRefreshProgress.total > 0 ? `
+              <div class="csv-progress-bar" style="margin-top:10px;"><div class="csv-progress-fill" style="width:${pct}%;"></div></div>
+            ` : ''}
+          `;
+        })()}
+      </div>
     `;
   } else if (sec === 'data') {
     bodyHtml = `
@@ -2462,6 +2502,131 @@ async function runCsvBatchMatch() {
     ui.csvMatching = false;
     if (ui.modal === 'settings' && ui.settingsSection === 'csv') renderModal();
     showToast('Poster & metadata matching complete');
+  }
+}
+
+async function runBulkRefreshAllItems() {
+  if (ui.bulkRefreshing) return;
+  const { items, settings } = store.getState();
+
+  // Build flat queue of standalone items + franchise child entries
+  const tasks = [];
+  for (const it of items) {
+    if (it.mediaType === 'text' || it.isYouTube) continue;
+    tasks.push({ itemId: it.id, entryId: null, title: it.title });
+    if (Array.isArray(it.franchiseEntries) && it.franchiseEntries.length) {
+      for (const en of it.franchiseEntries) {
+        tasks.push({ itemId: it.id, entryId: en.id, title: en.title });
+      }
+    }
+  }
+  if (!tasks.length) {
+    showToast('No items to refresh yet');
+    return;
+  }
+
+  ui.bulkRefreshing = true;
+  ui.bulkRefreshStop = false;
+  ui.bulkRefreshProgress = { done: 0, total: tasks.length, currentTitle: '' };
+  if (ui.modal === 'settings' && ui.settingsSection === 'apis') renderModal();
+
+  const CONCURRENCY = 3;
+  let cursor = 0;
+
+  const worker = async () => {
+    while (cursor < tasks.length) {
+      if (ui.bulkRefreshStop) break;
+      const task = tasks[cursor++];
+      const parent = store.getItem(task.itemId);
+      if (!parent) {
+        ui.bulkRefreshProgress.done++;
+        continue;
+      }
+      const targetRec = task.entryId
+        ? (parent.franchiseEntries || []).find(e => e.id === task.entryId)
+        : parent;
+      if (!targetRec) {
+        ui.bulkRefreshProgress.done++;
+        continue;
+      }
+
+      ui.bulkRefreshProgress.currentTitle = targetRec.title;
+      if (ui.modal === 'settings' && ui.settingsSection === 'apis') renderModal();
+
+      try {
+        // If poster is missing, also try a quick parallel search first to grab an HD poster & API IDs
+        let seedRec = { ...targetRec };
+        if (!seedRec.posterUrl || (!seedRec.tmdbId && !seedRec.tvmazeId && !seedRec.imdbId)) {
+          const { results } = await runParallelSearch(seedRec.title, {
+            filter: seedRec.mediaType === 'book' ? 'books' : seedRec.mediaType === 'comic' ? 'comics' : 'media',
+            apis: settings.apis,
+            region: settings.region
+          });
+          const hit = results?.[0];
+          if (hit) {
+            if (!seedRec.posterUrl && hit.posterUrl) seedRec.posterUrl = upgradePosterUrlToHD(hit.posterUrl);
+            if (!seedRec.tmdbId && hit.tmdbId) { seedRec.tmdbId = hit.tmdbId; seedRec.tmdbType = hit.tmdbType; }
+            if (!seedRec.tvmazeId && hit.tvmazeId) seedRec.tvmazeId = hit.tvmazeId;
+            if (!seedRec.imdbId && hit.imdbId) seedRec.imdbId = hit.imdbId;
+            if (!seedRec.year && hit.year) seedRec.year = hit.year;
+          }
+        }
+
+        const enriched = await enrichItemDetails(seedRec, { apis: settings.apis, region: settings.region });
+        const patch = {
+          posterUrl: targetRec.posterUrl || seedRec.posterUrl || '',
+          year: targetRec.year || seedRec.year || '',
+          description: enriched.description || targetRec.description,
+          originalLanguage: targetRec.originalLanguage || enriched.originalLanguage || '',
+          runtime: enriched.runtime || targetRec.runtime || null,
+          episodeRuntime: enriched.episodeRuntime || targetRec.episodeRuntime || null,
+          seasons: enriched.seasons || targetRec.seasons || null,
+          episodes: enriched.episodes || targetRec.episodes || null,
+          cast: enriched.cast?.length ? enriched.cast : targetRec.cast,
+          ottPlatforms: enriched.ottPlatforms?.length ? enriched.ottPlatforms : targetRec.ottPlatforms,
+          tmdbId: enriched.tmdbId || targetRec.tmdbId || null,
+          tmdbType: enriched.tmdbType || targetRec.tmdbType || null,
+          tvmazeId: seedRec.tvmazeId || targetRec.tvmazeId || null,
+          imdbId: seedRec.imdbId || targetRec.imdbId || null
+        };
+        // Only fill genres if none exist yet (never overwrite user-curated genres in finished mode)
+        if (!(targetRec.genres?.length) && !(targetRec.customGenres?.length) && enriched.genres?.length) {
+          patch.genres = enriched.genres;
+        }
+
+        if (task.entryId) {
+          const latestParent = store.getItem(task.itemId);
+          if (latestParent) {
+            const nextEntries = (latestParent.franchiseEntries || []).map(e =>
+              e.id === task.entryId ? { ...e, ...patch } : e
+            );
+            store.updateItem(latestParent.id, { franchiseEntries: nextEntries });
+          }
+        } else {
+          store.updateItem(task.itemId, patch);
+        }
+      } catch {
+        // Skip failed item gracefully and continue batch
+      }
+
+      ui.bulkRefreshProgress.done++;
+      if (ui.modal === 'settings' && ui.settingsSection === 'apis') renderModal();
+    }
+  };
+
+  try {
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, tasks.length) }, worker));
+  } finally {
+    const stopped = ui.bulkRefreshStop;
+    ui.bulkRefreshing = false;
+    ui.bulkRefreshStop = false;
+    ui.bulkRefreshProgress.currentTitle = '';
+    renderStage();
+    if (ui.modal === 'settings' && ui.settingsSection === 'apis') renderModal();
+    showToast(stopped
+      ? `Stopped refresh (${ui.bulkRefreshProgress.done}/${ui.bulkRefreshProgress.total} updated)`
+      : `Refreshed all ${ui.bulkRefreshProgress.done} items from API`
+    );
   }
 }
 
@@ -3235,6 +3400,12 @@ document.addEventListener('click', async (e) => {
       });
       break;
     }
+    case 'refresh-all-items-api':
+      runBulkRefreshAllItems();
+      break;
+    case 'stop-refresh-all-api':
+      ui.bulkRefreshStop = true;
+      break;
     case 'save-apis':
       store.updateSettings({
         region: document.getElementById('api-region')?.value || 'IN',
