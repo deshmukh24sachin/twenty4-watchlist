@@ -1160,3 +1160,149 @@ img {
   font-size: 13px;
   box-shadow: var(--shadow-modal);
 }
+
+/* Inline optional Edit / Remove controls for auto-extracted Description & Cast */
+.section-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 0 6px;
+}
+
+.section-label-row .detail-section-label {
+  margin: 0;
+}
+
+.inline-meta-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.meta-mini-btn {
+  font-size: 11px;
+  color: var(--text-dim);
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+
+.meta-mini-btn:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.meta-mini-btn.danger:hover {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.cast-item-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* Franchise Expanded Collection Grid */
+.franchise-entries-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.franchise-entry-card {
+  position: relative;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 150ms var(--ease-standard), border-color 150ms ease;
+}
+
+.franchise-entry-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.franchise-entry-poster {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  background: var(--surface);
+  overflow: hidden;
+  position: relative;
+}
+
+.franchise-entry-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.franchise-entry-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  font-size: 10px;
+  font-family: var(--font-mono);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.78);
+  color: #fff;
+}
+
+.franchise-entry-del {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.78);
+  color: #fff;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.75;
+}
+
+.franchise-entry-del:hover {
+  opacity: 1;
+  background: var(--danger);
+}
+
+.franchise-entry-info {
+  padding: 7px 8px;
+}
+
+.franchise-entry-title {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.franchise-entry-year {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+.franchise-add-box {
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
