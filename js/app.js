@@ -885,7 +885,7 @@ function renderPosterGrid(items) {
         const ratio = item.aspectRatio || defaultAspectRatioForItem(item);
         const isFinishedItem = (item.listMode || 'finish') === 'finished';
         return `
-          <article class="poster-card" data-action="open-detail" data-item-id="${esc(item.id)}">
+          <article class="poster-card poster-only-card" data-action="open-detail" data-item-id="${esc(item.id)}" title="${esc(item.title)}">
             <div class="poster-frame" style="aspect-ratio:${esc(ratio)};">
               ${isFinishedItem && item.rating ? renderRatingBadgeHtml(item.rating, settings.ratingSystem, true) : ''}
               ${item.posterUrl
@@ -895,11 +895,14 @@ function renderPosterGrid(items) {
                     alt="${esc(item.title)}"
                     style="${posterTransformStyle(item.posterCrop)}"
                     loading="lazy"
-                  />`
+                  />
+                  <div class="poster-hover-overlay">
+                    <div class="poster-hover-title">${esc(item.title)}</div>
+                    ${item.year ? `<div class="poster-hover-year">${esc(item.year)}</div>` : ''}
+                  </div>`
                 : `<div class="poster-fallback">${esc(item.title)}</div>`
               }
             </div>
-            <div class="poster-card-title" title="${esc(item.title)}">${esc(item.title)}</div>
           </article>
         `;
       }).join('')}
@@ -1129,29 +1132,29 @@ function renderFranchiseModalHtml(franchise) {
                 ? `<div class="empty-state" style="padding:22px 14px;font-size:13px;">No entries fetched yet. Click <strong>↻ Refresh from Web/API</strong> or <strong>Edit Details</strong> to add movies/shows.</div>`
                 : `<div class="franchise-entries-grid">
                     ${entries.map((en, idx) => `
-                      <div class="franchise-entry-card" data-action="open-franchise-entry" data-entry-id="${esc(en.id)}">
+                      <div class="franchise-entry-card" data-action="open-franchise-entry" data-entry-id="${esc(en.id)}" title="${esc(en.title)}">
                         <div class="franchise-entry-poster">
                           ${isOrdered ? `<span class="franchise-order-badge">#${idx + 1}</span>` : ''}
+                          ${isFinished && en.rating && !editOn ? renderRatingBadgeHtml(en.rating, settings.ratingSystem, true) : ''}
                           ${en.posterUrl
-                            ? `<img src="${esc(en.posterUrl)}" alt="${esc(en.title)}" loading="lazy" style="${posterTransformStyle(en.posterCrop)}" />`
+                            ? `<img src="${esc(en.posterUrl)}" alt="${esc(en.title)}" loading="lazy" style="${posterTransformStyle(en.posterCrop)}" />
+                              <div class="poster-hover-overlay">
+                                <div class="poster-hover-title">${esc(en.title)}</div>
+                                ${en.year ? `<div class="poster-hover-year">${esc(en.year)}</div>` : ''}
+                              </div>`
                             : `<div class="poster-fallback" style="font-size:11.5px;">${esc(en.title)}</div>`
                           }
                           <span class="franchise-entry-badge">${esc(en.entryType || 'Movie')}</span>
                           ${editOn ? `<button type="button" class="franchise-entry-del" data-action="remove-franchise-entry" data-entry-id="${esc(en.id)}" title="Remove from franchise">✕</button>` : ''}
                         </div>
-                        <div class="franchise-entry-info">
-                          <div class="franchise-entry-title" title="${esc(en.title)}">${esc(en.title)}</div>
-                          <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:2px;">
-                            ${en.year ? `<div class="franchise-entry-year">${esc(en.year)}</div>` : '<span></span>'}
-                            ${isFinished && en.rating ? renderRatingBadgeHtml(en.rating, settings.ratingSystem, false) : ''}
-                          </div>
-                          ${editOn && isOrdered ? `
-                            <div class="franchise-entry-reorder">
+                        ${editOn && isOrdered ? `
+                          <div class="franchise-entry-info" style="padding:6px;">
+                            <div class="franchise-entry-reorder" style="margin-top:0;">
                               <button type="button" data-action="move-franchise-entry" data-entry-id="${esc(en.id)}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} title="Move earlier in watch order">←</button>
                               <button type="button" data-action="move-franchise-entry" data-entry-id="${esc(en.id)}" data-dir="1" ${idx === entries.length - 1 ? 'disabled' : ''} title="Move later in watch order">→</button>
                             </div>
-                          ` : ''}
-                        </div>
+                          </div>
+                        ` : ''}
                       </div>
                     `).join('')}
                   </div>`
