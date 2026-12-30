@@ -506,6 +506,80 @@ function getSearchResultBucket(r) {
   return 'other';
 }
 
+function normLibraryTitle(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function recordBucket(rec) {
+  if (!rec) return 'other';
+  if (rec.subtype) return getSearchResultBucket(rec);
+  if (rec.mediaType === 'franchise' || rec.tabId === 'franchise') return 'franchise';
+  if (rec.mediaType === 'book' || rec.tabId === 'books') return 'book';
+  if (rec.mediaType === 'comic' || rec.tabId === 'comics') return 'book';
+  if (rec.tabId === 'anime' || /anime/i.test(rec.category || '')) return 'anime';
+  if (rec.tabId === 'shows' || /show|series|tv/i.test(rec.entryType || rec.category || '')) return 'tv';
+  if (rec.tabId === 'movies' || rec.tabId === 'documentaries' || /movie|film|doc/i.test(rec.entryType || rec.category || '')) return 'movie';
+  return 'other';
+}
+
+function isSameTitleRecord(candidate, existing) {
+  // 1. Authoritative external ID match
+  if (candidate.tmdbId && existing.tmdbId && Number(candidate.tmdbId) === Number(existing.tmdbId)) {
+    if (!candidate.tmdbType || !existing.tmdbType || candidate.tmdbType === existing.tmdbType) return true;
+  }
+  if (candidate.tmdbCollectionId && existing.tmdbCollectionId && Number(candidate.tmdbCollectionId) === Number(existing.tmdbCollectionId)) {
+    return true;
+  }
+  if (candidate.imdbId && existing.imdbId && String(candidate.imdbId) === String(existing.imdbId)) {
+    return true;
+  }
+  if (candidate.tvmazeId && existing.tvmazeId && Number(candidate.tvmazeId) === Number(existing.tvmazeId)) {
+    return true;
+  }
+
+  // 2. Normalized title + year + media bucket match
+  const cTitle = normLibraryTitle(candidate.title);
+  const eTitle = normLibraryTitle(existing.title);
+  if (!cTitle || cTitle !== eTitle) return false;
+
+  const cYear = String(candidate.year || '').match(/\d{4}/)?.[0] || '';
+  const eYear = String(existing.year || '').match(/\d{4}/)?.[0] || '';
+  if (cYear && eYear && cYear !== eYear) return false;
+
+  const cBucket = recordBucket(candidate);
+  const eBucket = recordBucket(existing);
+  if (cBucket !== 'other' && eBucket !== 'other' && cBucket !== eBucket) {
+    // Allow movie <-> anime or tv <-> anime overlap when title & year match
+    const bothVisual = (cBucket === 'movie' || cBucket === 'tv' || cBucket === 'anime') &&
+      (eBucket === 'movie' || eBucket === 'tv' || eBucket === 'anime');
+    if (!(bothVisual && cYear && eYear && cYear === eYear)) return false;
+  }
+  return true;
+}
+
+function findExistingLibraryMatch(candidate) {
+  if (!candidate) return null;
+  const { items } = store.getState();
+  for (const item of items) {
+    if (isSameTitleRecord(candidate, item)) {
+      return { item, entry: null, listMode: item.listMode || 'finish', inFranchise: false };
+    }
+    if (Array.isArray(item.franchiseEntries) && item.franchiseEntries.length > 0) {
+      for (const entry of item.franchiseEntries) {
+        if (isSameTitleRecord(candidate, entry)) {
+          return { item, entry, listMode: item.listMode || 'finish', inFranchise: true };
+        }
+      }
+    }
+  }
+  return null;
+}
+
 function renderSearchResultsHtml() {
   const q = ui.searchQuery.trim();
   if (!q) return '';
@@ -560,7 +634,17 @@ function renderSearchResultsHtml() {
         </div>
       </div>
       <div class="search-actions">
-        <button class="btn btn-primary btn-sm" data-action="pick-search-result" data-result-idx="${idx}">+ Add</button>
+        ${(() => {
+          const match = findExistingLibraryMatch(r);
+          if (!match) {
+            return `<button class="btn btn-primary btn-sm" data-action="pick-search-result" data-result-idx="${idx}">+ Add</button>`;
+          }
+          const where = match.inFranchise
+            ? `${match.item.title}`
+            : match.listMode;
+          const label = match.inFranchise ? '✓ Already Added' : `✓ Added (${match.listMode})`;
+          return `<button class="btn btn-sm btn-added" data-action="open-existing-from-search" data-item-id="${esc(match.item.id)}" ${match.entry ? `data-entry-id="${esc(match.entry.id)}"` : ''} title="Already in ${esc(where)} — click to view">${esc(label)}</button>`;
+        })()}
       </div>
     </div>`;
   }).join('');
@@ -1823,12 +1907,19 @@ function saveEditorModal() {
     store.updateItem(ui.editorEditingId, d);
     showToast(ui.editorTransferringToFinished ? `Moved "${d.title}" to finished` : `Updated "${d.title}"`);
   } else {
+    const dup = findExistingLibraryMatch(d);
+    if (dup) {
+      const where = dup.inFranchise ? `"${dup.item.title}" (${dup.listMode})` : dup.listMode;
+      showToast(`"${d.title}" is already added in ${where}`);
+      return;
+    }
     store.addItem(d);
     const tab = store.getTab(d.tabId);
     showToast(`Added "${d.title}" to ${tab?.name || 'Watchlist'} (${d.listMode || ui.listMode})`);
   }
   closeModal();
   renderStage();
+  updateSearchPanelsOnly();
 }
 
 // ==========================================================================
@@ -3037,7 +3128,27 @@ document.addEventListener('click', async (e) => {
     case 'pick-search-result': {
       const idx = Number(target.dataset.resultIdx);
       const item = ui.searchResults[idx];
-      if (item) openAddEditorFromResult(item);
+      if (item) {
+        const dup = findExistingLibraryMatch(item);
+        if (dup) {
+          const where = dup.inFranchise ? `"${dup.item.title}" (${dup.listMode})` : dup.listMode;
+          showToast(`Already added in ${where}`);
+          openDetailModal(dup.item.id, dup.entry?.id || null);
+        } else {
+          openAddEditorFromResult(item);
+        }
+      }
+      break;
+    }
+    case 'open-existing-from-search': {
+      const itemId = target.dataset.itemId;
+      const entryId = target.dataset.entryId || null;
+      const existingItem = store.getItem(itemId);
+      if (existingItem) {
+        const mode = existingItem.listMode || 'finish';
+        showToast(`Already added in ${mode}`);
+        openDetailModal(existingItem.id, entryId);
+      }
       break;
     }
     case 'set-search-tab-filter':
