@@ -678,7 +678,69 @@ img {
   height: 100%;
   object-fit: cover;
   transform-origin: center center;
-  will-change: transform;
+  will-change: transform, opacity;
+  transition: opacity 220ms ease;
+}
+
+.poster-hover-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 12px;
+  text-align: center;
+  background: rgba(9, 9, 13, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.poster-hover-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.poster-hover-year {
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.poster-only-card:hover .poster-img,
+.franchise-entry-card:hover .franchise-entry-poster img {
+  opacity: 0.28;
+}
+
+.poster-only-card:hover .poster-hover-overlay,
+.franchise-entry-card:hover .poster-hover-overlay {
+  opacity: 1;
+}
+
+.franchise-entry-poster img {
+  transition: opacity 220ms ease;
+}
+
+.franchise-entry-card .poster-hover-title {
+  font-size: 12.5px;
+}
+
+.franchise-entry-card .rating-card-badge {
+  z-index: 3;
+}
+
+.poster-only-card .rating-card-badge {
+  z-index: 3;
 }
 
 .poster-img.hd-sharpen {
