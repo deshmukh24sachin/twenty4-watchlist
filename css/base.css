@@ -366,6 +366,20 @@ img {
   font-weight: 600;
 }
 
+.btn-added {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(34, 197, 94, 0.42);
+  color: #86efac;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.btn-added:hover {
+  background: rgba(34, 197, 94, 0.24);
+  border-color: rgba(34, 197, 94, 0.65);
+  color: #bbf7d0;
+}
+
 .search-result-item {
   display: flex;
   align-items: center;
