@@ -1394,8 +1394,10 @@ function renderDetailModalHtml() {
             ? `<button class="btn btn-sm" data-action="edit-item" data-item-id="${esc(item.id)}">Crop / Poster</button>`
             : `<button class="btn btn-sm" data-action="edit-franchise-entry-poster" data-item-id="${esc(parent.id)}" data-entry-id="${esc(item.id)}">Crop / Poster</button>`
           }
-          ${!isChildEntry && !isFinished
-            ? `<button class="btn btn-primary btn-sm" data-action="transfer-to-finished" data-item-id="${esc(item.id)}">✓ finished</button>`
+          ${!isFinished
+            ? (!isChildEntry
+                ? `<button class="btn btn-primary btn-sm" data-action="transfer-to-finished" data-item-id="${esc(item.id)}">✓ finished</button>`
+                : `<button class="btn btn-primary btn-sm" data-action="transfer-franchise-entry-to-finished" data-item-id="${esc(parent.id)}" data-entry-id="${esc(item.id)}">✓ finished</button>`)
             : ''
           }
         </div>
@@ -1541,26 +1543,47 @@ function openEditModalForExisting(itemId, entryId = null) {
   renderModal();
 }
 
-function openTransferToFinishedModal(itemId) {
+function findMatchingFinishedFranchise(parentFranchise) {
+  if (!parentFranchise) return null;
+  const { items } = store.getState();
+  const normParent = normLibraryTitle(parentFranchise.title);
+  return items.find(f => {
+    if (f.id === parentFranchise.id) return false;
+    if ((f.listMode || 'finish') !== 'finished') return false;
+    const isFranchise = f.mediaType === 'franchise' || f.tabId === 'franchise';
+    if (!isFranchise) return false;
+    if (parentFranchise.tmdbCollectionId && f.tmdbCollectionId && Number(parentFranchise.tmdbCollectionId) === Number(f.tmdbCollectionId)) {
+      return true;
+    }
+    return Boolean(normParent && normLibraryTitle(f.title) === normParent);
+  }) || null;
+}
+
+function openTransferToFinishedModal(itemId, entryId = null) {
   const item = store.getItem(itemId);
   if (!item) return;
+  const targetRecord = entryId
+    ? (item.franchiseEntries || []).find(e => e.id === entryId)
+    : item;
+  if (!targetRecord) return;
+
   ui.editorEditingId = item.id;
-  ui.editorEditingEntryId = null;
+  ui.editorEditingEntryId = entryId;
   ui.editorTransferringToFinished = true;
   ui.editorEnriching = false;
   ui.genrePickerSearch = '';
-  const existingCustomGenres = Array.isArray(item.customGenres) && item.customGenres.length
-    ? [...item.customGenres]
-    : [...(item.genres || [])];
+  const existingCustomGenres = Array.isArray(targetRecord.customGenres) && targetRecord.customGenres.length
+    ? [...targetRecord.customGenres]
+    : [...(targetRecord.genres || [])];
   ui.editorDraft = {
-    ...JSON.parse(JSON.stringify(item)),
+    ...JSON.parse(JSON.stringify(targetRecord)),
     tabId: item.tabId,
     listMode: 'finished',
-    rating: item.rating || '',
+    rating: targetRecord.rating || '',
     customGenres: existingCustomGenres,
-    aspectRatio: item.aspectRatio || defaultAspectRatioForItem(item),
-    posterCrop: { zoom: 100, x: 50, y: 50, rotate: 0, flipH: false, flipV: false, ...(item.posterCrop || {}) },
-    posterCandidates: item.posterUrl ? [item.posterUrl] : []
+    aspectRatio: targetRecord.aspectRatio || defaultAspectRatioForItem(targetRecord),
+    posterCrop: { zoom: 100, x: 50, y: 50, rotate: 0, flipH: false, flipV: false, ...(targetRecord.posterCrop || {}) },
+    posterCandidates: targetRecord.posterUrl ? [targetRecord.posterUrl] : []
   };
   ui.modal = 'editor';
   renderModal();
@@ -1580,7 +1603,15 @@ function renderEditorModalHtml() {
     <div class="modal-backdrop" data-action="close-modal-backdrop">
       <div class="modal-card wide">
         <div class="modal-header">
-          <h2 class="modal-title">${ui.editorTransferringToFinished ? 'Move to finished' : (ui.editorEditingId ? 'Crop Poster & Move Item' : 'Select Tab & Adjust Poster')}</h2>
+          <h2 class="modal-title">${(() => {
+            if (ui.editorTransferringToFinished && ui.editorEditingEntryId) {
+              const p = store.getItem(ui.editorEditingId);
+              return `Move to finished · ${esc(p?.title || 'Franchise')}`;
+            }
+            return ui.editorTransferringToFinished
+              ? 'Move to finished'
+              : (ui.editorEditingId ? 'Crop Poster & Move Item' : 'Select Tab & Adjust Poster');
+          })()}</h2>
           <button class="btn btn-sm" data-action="close-modal">✕ Close</button>
         </div>
 
@@ -1894,7 +1925,54 @@ function saveEditorModal() {
   if ((d.listMode || ui.listMode) === 'finished' && Array.isArray(d.customGenres)) {
     d.genres = [];
   }
-  if (ui.editorEditingId && ui.editorEditingEntryId) {
+  if (ui.editorEditingId && ui.editorEditingEntryId && ui.editorTransferringToFinished) {
+    const parent = store.getItem(ui.editorEditingId);
+    if (parent) {
+      const origEntry = (parent.franchiseEntries || []).find(e => e.id === ui.editorEditingEntryId);
+      const movedEntry = {
+        ...(origEntry || {}),
+        ...d,
+        id: origEntry?.id || ui.editorEditingEntryId
+      };
+      // Remove parent-only fields that shouldn't pollute child entry
+      delete movedEntry.listMode;
+      delete movedEntry.tabId;
+      delete movedEntry.subTabId;
+      delete movedEntry.franchiseEntries;
+      delete movedEntry.posterCandidates;
+
+      const existingFinishedFranchise = findMatchingFinishedFranchise(parent);
+      if (existingFinishedFranchise) {
+        const curEntries = Array.isArray(existingFinishedFranchise.franchiseEntries)
+          ? [...existingFinishedFranchise.franchiseEntries]
+          : [];
+        const dupIdx = curEntries.findIndex(e => e.id === movedEntry.id || isSameTitleRecord(movedEntry, e));
+        if (dupIdx >= 0) curEntries[dupIdx] = { ...curEntries[dupIdx], ...movedEntry, id: curEntries[dupIdx].id };
+        else curEntries.push(movedEntry);
+        store.updateItem(existingFinishedFranchise.id, { franchiseEntries: curEntries });
+        showToast(`Moved "${movedEntry.title}" to finished → ${existingFinishedFranchise.title}`);
+      } else {
+        const clonedFranchise = {
+          ...JSON.parse(JSON.stringify(parent)),
+          listMode: 'finished',
+          franchiseEntries: [movedEntry]
+        };
+        delete clonedFranchise.id;
+        delete clonedFranchise.createdAt;
+        delete clonedFranchise.updatedAt;
+        store.addItem(clonedFranchise);
+        showToast(`Created "${parent.title}" in finished with "${movedEntry.title}"`);
+      }
+
+      // Remove moved entry from the finish parent franchise (and clean up parent if now empty)
+      const remaining = (parent.franchiseEntries || []).filter(e => e.id !== ui.editorEditingEntryId);
+      if (remaining.length === 0) {
+        store.deleteItem(parent.id);
+      } else {
+        store.updateItem(parent.id, { franchiseEntries: remaining });
+      }
+    }
+  } else if (ui.editorEditingId && ui.editorEditingEntryId) {
     const parent = store.getItem(ui.editorEditingId);
     if (parent) {
       const nextEntries = (parent.franchiseEntries || []).map(e =>
@@ -1904,8 +1982,31 @@ function saveEditorModal() {
       showToast(`Updated "${d.title}"`);
     }
   } else if (ui.editorEditingId) {
-    store.updateItem(ui.editorEditingId, d);
-    showToast(ui.editorTransferringToFinished ? `Moved "${d.title}" to finished` : `Updated "${d.title}"`);
+    const existingItem = store.getItem(ui.editorEditingId);
+    if (ui.editorTransferringToFinished && existingItem && (existingItem.mediaType === 'franchise' || existingItem.tabId === 'franchise')) {
+      const matchingFinished = findMatchingFinishedFranchise(existingItem);
+      if (matchingFinished) {
+        const mergedEntries = [...(matchingFinished.franchiseEntries || [])];
+        for (const en of (d.franchiseEntries || existingItem.franchiseEntries || [])) {
+          const exists = mergedEntries.some(e => e.id === en.id || isSameTitleRecord(en, e));
+          if (!exists) mergedEntries.push(en);
+        }
+        store.updateItem(matchingFinished.id, {
+          ...d,
+          id: matchingFinished.id,
+          listMode: 'finished',
+          franchiseEntries: mergedEntries
+        });
+        store.deleteItem(existingItem.id);
+        showToast(`Merged "${d.title}" into finished`);
+      } else {
+        store.updateItem(ui.editorEditingId, d);
+        showToast(`Moved "${d.title}" to finished`);
+      }
+    } else {
+      store.updateItem(ui.editorEditingId, d);
+      showToast(ui.editorTransferringToFinished ? `Moved "${d.title}" to finished` : `Updated "${d.title}"`);
+    }
   } else {
     const dup = findExistingLibraryMatch(d);
     if (dup) {
@@ -3546,6 +3647,9 @@ document.addEventListener('click', async (e) => {
     }
     case 'transfer-to-finished':
       openTransferToFinishedModal(target.dataset.itemId);
+      break;
+    case 'transfer-franchise-entry-to-finished':
+      openTransferToFinishedModal(target.dataset.itemId, target.dataset.entryId);
       break;
     case 'rotate-poster-ccw':
       if (ui.editorDraft) {
