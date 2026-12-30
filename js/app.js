@@ -183,6 +183,7 @@ const ui = {
   editorDraft: null,
   editorEditingId: null,
   editorEditingEntryId: null,
+  editorTransferringToFinished: false,
   editorEnriching: false,
   activeCastPerson: null, // { name, photo }
   castBackRoute: 'landing',
@@ -1048,7 +1049,7 @@ function renderFranchiseModalHtml(franchise) {
                         <div class="franchise-entry-poster">
                           ${isOrdered ? `<span class="franchise-order-badge">#${idx + 1}</span>` : ''}
                           ${en.posterUrl
-                            ? `<img src="${esc(en.posterUrl)}" alt="${esc(en.title)}" loading="lazy" />`
+                            ? `<img src="${esc(en.posterUrl)}" alt="${esc(en.title)}" loading="lazy" style="${posterTransformStyle(en.posterCrop)}" />`
                             : `<div class="poster-fallback" style="font-size:11.5px;">${esc(en.title)}</div>`
                           }
                           <span class="franchise-entry-badge">${esc(en.entryType || 'Movie')}</span>
@@ -1109,6 +1110,7 @@ function renderFranchiseModalHtml(franchise) {
             ${editOn ? 'Done Editing' : 'Edit Details'}
           </button>
           <button class="btn btn-sm" data-action="edit-item" data-item-id="${esc(franchise.id)}">Crop / Poster</button>
+          ${!isFinished ? `<button class="btn btn-primary btn-sm" data-action="transfer-to-finished" data-item-id="${esc(franchise.id)}">✓ finished</button>` : ''}
         </div>
       </div>
     </div>
@@ -1184,6 +1186,7 @@ function renderDetailModalHtml() {
             <button class="btn btn-danger btn-sm" data-action="confirm-delete-item" data-item-id="${esc(item.id)}">Remove</button>
             <button class="btn btn-sm ${editOn ? 'btn-primary' : ''}" data-action="toggle-detail-edit">${editOn ? 'Done Editing' : 'Edit Details'}</button>
             <button class="btn btn-sm" data-action="edit-item" data-item-id="${esc(item.id)}">Crop / Cover</button>
+            ${(parent.listMode || 'finish') !== 'finished' ? `<button class="btn btn-primary btn-sm" data-action="transfer-to-finished" data-item-id="${esc(item.id)}">✓ finished</button>` : ''}
           </div>
         </div>
       </div>
@@ -1307,6 +1310,10 @@ function renderDetailModalHtml() {
             ? `<button class="btn btn-sm" data-action="edit-item" data-item-id="${esc(item.id)}">Crop / Poster</button>`
             : `<button class="btn btn-sm" data-action="edit-franchise-entry-poster" data-item-id="${esc(parent.id)}" data-entry-id="${esc(item.id)}">Crop / Poster</button>`
           }
+          ${!isChildEntry && !isFinished
+            ? `<button class="btn btn-primary btn-sm" data-action="transfer-to-finished" data-item-id="${esc(item.id)}">✓ finished</button>`
+            : ''
+          }
         </div>
       </div>
     </div>
@@ -1335,6 +1342,9 @@ async function openAddEditorFromResult(rawResult, forcedTabId = null) {
   const defaultRatio = isYouTube ? '16/9' : '2/3';
 
   ui.editorEditingId = null;
+  ui.editorEditingEntryId = null;
+  ui.editorTransferringToFinished = false;
+  ui.editorTransferringToFinished = false;
   ui.editorEnriching = true;
   ui.genrePickerSearch = '';
   ui.editorDraft = {
@@ -1429,6 +1439,7 @@ function openEditModalForExisting(itemId, entryId = null) {
   if (!item) return;
   ui.editorEditingId = item.id;
   ui.editorEditingEntryId = entryId;
+  ui.editorTransferringToFinished = false;
   ui.editorEnriching = false;
   const targetRecord = entryId
     ? (item.franchiseEntries || []).find(e => e.id === entryId)
@@ -1439,7 +1450,33 @@ function openEditModalForExisting(itemId, entryId = null) {
     tabId: item.tabId,
     listMode: item.listMode || 'finish',
     aspectRatio: targetRecord.aspectRatio || defaultAspectRatioForItem(targetRecord),
+    posterCrop: { zoom: 100, x: 50, y: 50, rotate: 0, flipH: false, flipV: false, ...(targetRecord.posterCrop || {}) },
     posterCandidates: targetRecord.posterUrl ? [targetRecord.posterUrl] : []
+  };
+  ui.modal = 'editor';
+  renderModal();
+}
+
+function openTransferToFinishedModal(itemId) {
+  const item = store.getItem(itemId);
+  if (!item) return;
+  ui.editorEditingId = item.id;
+  ui.editorEditingEntryId = null;
+  ui.editorTransferringToFinished = true;
+  ui.editorEnriching = false;
+  ui.genrePickerSearch = '';
+  const existingCustomGenres = Array.isArray(item.customGenres) && item.customGenres.length
+    ? [...item.customGenres]
+    : [...(item.genres || [])];
+  ui.editorDraft = {
+    ...JSON.parse(JSON.stringify(item)),
+    tabId: item.tabId,
+    listMode: 'finished',
+    rating: item.rating || '',
+    customGenres: existingCustomGenres,
+    aspectRatio: item.aspectRatio || defaultAspectRatioForItem(item),
+    posterCrop: { zoom: 100, x: 50, y: 50, rotate: 0, flipH: false, flipV: false, ...(item.posterCrop || {}) },
+    posterCandidates: item.posterUrl ? [item.posterUrl] : []
   };
   ui.modal = 'editor';
   renderModal();
@@ -1459,7 +1496,7 @@ function renderEditorModalHtml() {
     <div class="modal-backdrop" data-action="close-modal-backdrop">
       <div class="modal-card wide">
         <div class="modal-header">
-          <h2 class="modal-title">${ui.editorEditingId ? 'Crop Poster & Move Item' : 'Select Tab & Adjust Poster'}</h2>
+          <h2 class="modal-title">${ui.editorTransferringToFinished ? 'Move to finished' : (ui.editorEditingId ? 'Crop Poster & Move Item' : 'Select Tab & Adjust Poster')}</h2>
           <button class="btn btn-sm" data-action="close-modal">✕ Close</button>
         </div>
 
@@ -1564,14 +1601,22 @@ function renderEditorModalHtml() {
                   <span id="ed-pan-y-val">${d.posterCrop.y}%</span>
                 </div>
 
-                <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12.5px;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;">
+                  <button type="button" class="btn btn-sm" data-action="rotate-poster-ccw" title="Rotate 90° left">↶ -90°</button>
+                  <button type="button" class="btn btn-sm" data-action="rotate-poster-cw" title="Rotate 90° right">↷ +90°</button>
+                  <button type="button" class="btn btn-sm ${d.posterCrop?.flipH ? 'btn-primary' : ''}" data-action="toggle-poster-fliph" title="Flip horizontally">⇄ Flip H</button>
+                  <button type="button" class="btn btn-sm ${d.posterCrop?.flipV ? 'btn-primary' : ''}" data-action="toggle-poster-flipv" title="Flip vertically">⇅ Flip V</button>
+                  ${Number(d.posterCrop?.rotate || 0) !== 0 ? `<span class="meta-pill" style="font-size:11px;">${((Number(d.posterCrop.rotate) % 360) + 360) % 360}°</span>` : ''}
+                </div>
+
+                <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12.5px;">
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
                     <input id="ed-hd-sharpen" type="checkbox" ${d.hdSharpen ? 'checked' : ''} /> HD Sharpen
                   </label>
                   <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
                     <input id="ed-theme-grade" type="checkbox" ${d.themeGrade ? 'checked' : ''} /> Match Theme
                   </label>
-                  <button class="btn btn-sm" data-action="reset-crop">Reset Crop</button>
+                  <button type="button" class="btn btn-sm" data-action="reset-crop">Reset Crop</button>
                 </div>
               </div>
             </div>
@@ -1635,7 +1680,7 @@ function renderEditorModalHtml() {
 
         <div class="modal-footer">
           <button class="btn" data-action="close-modal">Cancel</button>
-          <button class="btn btn-primary" data-action="save-editor">${ui.editorEditingId ? 'Save Changes' : `Add to ${esc(targetTab.name)}`}</button>
+          <button class="btn btn-primary" data-action="save-editor">${ui.editorTransferringToFinished ? 'Move to finished' : (ui.editorEditingId ? 'Save Changes' : `Add to ${esc(targetTab.name)}`)}</button>
         </div>
       </div>
     </div>
@@ -1776,7 +1821,7 @@ function saveEditorModal() {
     }
   } else if (ui.editorEditingId) {
     store.updateItem(ui.editorEditingId, d);
-    showToast(`Updated "${d.title}"`);
+    showToast(ui.editorTransferringToFinished ? `Moved "${d.title}" to finished` : `Updated "${d.title}"`);
   } else {
     store.addItem(d);
     const tab = store.getTab(d.tabId);
@@ -3388,10 +3433,45 @@ document.addEventListener('click', async (e) => {
       showToast('Cast cleared');
       break;
     }
+    case 'transfer-to-finished':
+      openTransferToFinishedModal(target.dataset.itemId);
+      break;
+    case 'rotate-poster-ccw':
+      if (ui.editorDraft) {
+        syncEditorInputsToDraft();
+        const cur = Number(ui.editorDraft.posterCrop?.rotate || 0);
+        ui.editorDraft.posterCrop = { zoom: 100, x: 50, y: 50, flipH: false, flipV: false, ...(ui.editorDraft.posterCrop || {}), rotate: (cur + 270) % 360 };
+        renderModal();
+      }
+      break;
+    case 'rotate-poster-cw':
+      if (ui.editorDraft) {
+        syncEditorInputsToDraft();
+        const cur = Number(ui.editorDraft.posterCrop?.rotate || 0);
+        ui.editorDraft.posterCrop = { zoom: 100, x: 50, y: 50, flipH: false, flipV: false, ...(ui.editorDraft.posterCrop || {}), rotate: (cur + 90) % 360 };
+        renderModal();
+      }
+      break;
+    case 'toggle-poster-fliph':
+      if (ui.editorDraft) {
+        syncEditorInputsToDraft();
+        const cur = Boolean(ui.editorDraft.posterCrop?.flipH);
+        ui.editorDraft.posterCrop = { zoom: 100, x: 50, y: 50, rotate: 0, flipV: false, ...(ui.editorDraft.posterCrop || {}), flipH: !cur };
+        renderModal();
+      }
+      break;
+    case 'toggle-poster-flipv':
+      if (ui.editorDraft) {
+        syncEditorInputsToDraft();
+        const cur = Boolean(ui.editorDraft.posterCrop?.flipV);
+        ui.editorDraft.posterCrop = { zoom: 100, x: 50, y: 50, rotate: 0, flipH: false, ...(ui.editorDraft.posterCrop || {}), flipV: !cur };
+        renderModal();
+      }
+      break;
     case 'reset-crop':
       if (ui.editorDraft) {
         syncEditorInputsToDraft();
-        ui.editorDraft.posterCrop = { zoom: 100, x: 50, y: 50 };
+        ui.editorDraft.posterCrop = { zoom: 100, x: 50, y: 50, rotate: 0, flipH: false, flipV: false };
         renderModal();
       }
       break;

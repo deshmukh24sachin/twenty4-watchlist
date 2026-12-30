@@ -27,11 +27,17 @@ export function buildGoogleImagesHdUrl(title, suffix = '') {
   return `https://www.google.com/search?tbm=isch&tbs=isz:l&q=${encodeURIComponent(q)}`;
 }
 
-export function posterTransformStyle(crop = { zoom: 100, x: 50, y: 50 }) {
-  const zoom = Number(crop.zoom || 100) / 100;
-  const x = Number(crop.x ?? 50);
-  const y = Number(crop.y ?? 50);
-  return `object-position:${x}% ${y}%; transform:scale(${zoom.toFixed(3)});`;
+export function posterTransformStyle(crop = { zoom: 100, x: 50, y: 50, rotate: 0, flipH: false, flipV: false }) {
+  const c = crop || {};
+  const zoom = Number(c.zoom || 100) / 100;
+  const x = Number(c.x ?? 50);
+  const y = Number(c.y ?? 50);
+  const rotate = ((Number(c.rotate || 0) % 360) + 360) % 360;
+  const sx = (c.flipH ? -1 : 1) * zoom;
+  const sy = (c.flipV ? -1 : 1) * zoom;
+  const parts = [`scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`];
+  if (rotate !== 0) parts.push(`rotate(${rotate}deg)`);
+  return `object-position:${x}% ${y}%; transform:${parts.join(' ')};`;
 }
 
 /**
